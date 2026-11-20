@@ -29,11 +29,13 @@
 
 
 :- module(csrf,
-          [ csrf_check/1                % +Request
+          [ csrf_check/1,               % +Request
+            csrf_check/2                % +Request, +Options
           ]).
 :- use_module(library(uri)).
 :- use_module(library(lists)).
 :- use_module(library(debug)).
+:- use_module(library(option)).
 
 /** <module> Protect against cross-site request forgery
 
@@ -54,9 +56,30 @@ mail, as browsers send ``Sec-Fetch-Site: none`` for these.
 %   from our own site.
 
 csrf_check(Request) :-
+    csrf_check(Request, []).
+
+%!  csrf_check(+Request, +Options) is det.
+%
+%   As csrf_check/1.  Options:
+%
+%     - allow_direct(+Boolean)
+%       If `true` (default `false`), also accept requests that were
+%       not initiated from a web page: requests without any of the
+%       headers above (e.g., from curl) and requests for which the
+%       browser sends ``Sec-Fetch-Site: none`` (typed URL or
+%       bookmark).  Requests initiated from another site are still
+%       refused.  This is intended for handlers that are protected
+%       by HTTP authentication, which browsers send along with
+%       cross-site requests.
+
+csrf_check(Request, _) :-
     same_site_request(Request),
     !.
-csrf_check(Request) :-
+csrf_check(Request, Options) :-
+    option(allow_direct(true), Options),
+    direct_request(Request),
+    !.
+csrf_check(Request, _) :-
     memberchk(path(Path), Request),
     debug(csrf, 'CSRF: refused ~q', [Request]),
     throw(http_reply(forbidden(Path))).
@@ -72,6 +95,14 @@ same_site_request(Request) :-
     ),
     url_host(URL, Host),
     request_host(Request, Host).
+
+direct_request(Request) :-
+    memberchk(sec_fetch_site(Site), Request),
+    !,
+    Site == none.
+direct_request(Request) :-
+    \+ memberchk(origin(_), Request),
+    \+ memberchk(referer(_), Request).
 
 url_host(URL, Host) :-
     atom(URL),

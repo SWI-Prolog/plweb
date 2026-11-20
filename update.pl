@@ -40,6 +40,7 @@
 :- use_module(library(socket)).
 
 :- use_module(parms).
+:- use_module(csrf).
 
 :- http_handler(root(update), update, []).
 
@@ -49,9 +50,11 @@
 %%	update(+Request)
 %
 %	HTTP Handler for /update.  Performs  a   GIT  pull  and a Prolog
-%	make/0.
+%	make/0.  Browsers send HTTP basic credentials along with requests
+%	initiated from other sites, so we refuse these (see csrf_check/2).
 
 update(Request) :-
+	csrf_check(Request, [allow_direct(true)]),
 	(   http_authenticate(basic(private(passwd)), Request, _User)
 	->  true
 	;   throw(http_reply(authorise(basic, 'Admin user')))
