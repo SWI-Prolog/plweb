@@ -198,16 +198,21 @@ comment(Pack, UUID) -->
 
 %%	pack_submit_review(+Request)
 %
-%	Handle a pack review submission
+%	Handle a pack review submission.  The rating is 0 (no rating)
+%	to 5 (stars).  Reviews can only be submitted for known packs.
 
 pack_submit_review(Request) :-
 	csrf_check(Request),
 	site_user(Request, UUID),
 	http_parameters(Request,
 			[ p(Pack, []),
-			  rating(Rating, [number]),
+			  rating(Rating, [between(0, 5)]),
 			  comment(Comment, [optional(true), default('')])
 			]),
+	(   once(pack:pack(Pack))
+	->  true
+	;   throw(http_reply(not_found(Pack)))
+	),
 	reply_html_page(
 	    wiki(review(Pack)),
 	    title('Thanks for your review of ~w'-[Pack]),
