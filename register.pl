@@ -30,6 +30,7 @@
 :- module(register, []).
 :- use_module(library(http/html_write)).
 :- use_module(library(http/http_dispatch)).
+:- use_module(rate_limit).
 :- use_module(library(http/http_parameters)).
 :- use_module(openid).
 :- use_module(library(smtp)).
@@ -129,6 +130,7 @@ submit_registration(Request) :-
 			[ comment(Comment, [optional(true)]),
 			  kind(Kind, [])
 			]),
+	rate_limit(registration, UUID, 5, 86400),
 	mail(UUID, Kind, Comment),
 	reply_html_page(
 	    user(mailed(admin, permission(Kind))),

@@ -62,6 +62,7 @@
 :- use_module(library(http/html_head)).
 :- use_module(library(http/html_write)).
 :- use_module(library(http/http_dispatch)).
+:- use_module(rate_limit).
 :- use_module(library(http/http_json)).
 :- use_module(library(http/http_path)).
 :- use_module(library(http/js_write)).
@@ -269,6 +270,7 @@ post_process(get, Request, _, _, _):-
 % POST
 post_process(post, Request, Kind, User, _):-
 	post_authorized(Request, User, Kind),
+	rate_limit(post, User, 10, 3600),
 	catch(( http_read_json_dict(Request, Post0),
 		uuid(Id),
 		convert_post(Post0, Kind, Id, User, created, NewPost),
@@ -900,6 +902,7 @@ write_post_js(Kind, About) -->
 
 vote(Request) :-
 	site_user_logged_in(User), !,	% any logged in user can vote
+	rate_limit(vote, User, 100, 3600),
 	catch(( memberchk(method(post), Request),
 		http_read_json_dict(Request, Dict),
 		atom_string(Id, Dict.id),
@@ -914,7 +917,10 @@ vote(Request) :-
 
 %%	vote(+PostId, +User, +Vote) is det.
 %
-%	Add a vote for PostId.
+%	Add a vote for PostId.  A user has at most one vote per post:
+%	voting the opposite of an earlier vote withdraws it.  The user's
+%	votes are kept as a single record, so alternating votes do not
+%	grow the database.
 
 vote(Post, User, Vote) :-
 	must_be(oneof([-1,1]), Vote),
@@ -927,17 +933,22 @@ vote(Post, User, Vote) :-
 			context(_, 'Author cannot vote')))
 	;   true
 	),
-	(   findall(Old, vote(Post, Old, User, _), Votes),
-	    sum_list([Vote|Votes], Sum),
-	    memberchk(Sum, [-1,0,1])
+	findall(Old, vote(Post, Old, User, _), Votes),
+	sum_list([Vote|Votes], Sum),
+	(   memberchk(Sum, [-1,0,1])
 	->  get_time(NowF),
 	    Now is integer(NowF),
-	    assert_vote(Post, Vote, User, Now),
-	    post(Post, about, About),
-	    notify(About, voted(User, Post, Vote))
+	    retractall_vote(Post, _, User, _),
+	    (   Sum =:= 0
+	    ->  true
+	    ;   assert_vote(Post, Sum, User, Now),
+		post(Post, about, About),
+		notify(About, voted(User, Post, Vote))
+	    )
 	;   vote(Post, Vote, User, Time0),
 	    get_time(Now),
 	    Now - Time0 < 10		% double click or similar
+	->  true
 	;   throw(error(permission_error(vote, post, Post),
 			context(_, 'Already voted')))
 	).

@@ -44,6 +44,7 @@
 :- use_module(library(http/html_write)).
 :- use_module(library(http/js_write)).
 :- use_module(library(http/http_dispatch)).
+:- use_module(rate_limit).
 :- use_module(library(http/http_wrapper)).
 :- use_module(library(http/http_parameters)).
 :- use_module(library(http/http_json)).
@@ -292,6 +293,7 @@ add_tag(Request) :-
 			]),
 	object_id(Object, Hash),
 	tagit_user(Request, UserType, User),
+	rate_limit(add_tag, User, 30, 3600),
 	debug(tagit, 'add_tag: ~q: ~q to ~q', [User, Tag, Object]),
 	add_tag_validate(Tag, Object, UserType, Message),
 	(   var(Message)
@@ -408,7 +410,8 @@ tag_abuse(Request) :-
 			]),
 	object_id(Object, Hash),
 	Link = \object_ref(Object,[]),
-	tagit_user(Request, uuid, _User),
+	tagit_user(Request, uuid, User),
+	rate_limit(tag_abuse, User, 5, 3600),
 	notify(Object, tag_abuse),
 	reply_html_page(
 	    wiki(tags),
