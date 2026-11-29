@@ -4,7 +4,10 @@ PORT=3400
 
 PUBLISH=--publish=${PORT}:3400 --publish=3420:2022
 ULIMIT=--ulimit nofile=65536:65536
-DOPTS=${PUBLISH} ${ULIMIT} -v ${VOLUME}:/srv/plweb/data
+# Normal use is ~1.5Gb.  Without a limit a runaway server takes down
+# the whole host.  There is no swap, so memory-swap = memory.
+LIMIT=--memory=3g --memory-swap=3g
+DOPTS=${PUBLISH} ${ULIMIT} ${LIMIT} -v ${VOLUME}:/srv/plweb/data
 HOPTS=-e HOST_HOSTNAME="$(shell hostname)"
 IMG=plweb
 
