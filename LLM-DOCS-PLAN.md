@@ -2,7 +2,7 @@
 
 Scope: what *this site* does for §3c. That is clean Markdown pages for each
 predicate, `llms.txt`, version information, and examples. The `mcp` pack's
-`prolog_help` server (live at mcp.swi-prolog.org) already covers interactive
+`prolog_help` server (live at ai.swi-prolog.org/mcp) already covers interactive
 lookup. The plan below feeds it the same content rather than duplicating it.
 
 ## Status (2026-12-14): §1 and §2 implemented as plain text
@@ -135,7 +135,7 @@ regularly forget the `use_module` or guess the wrong library.
 `well_known.pl`:
 
 - H1, then a two-line summary: what SWI-Prolog is, its version, and "use the
-  MCP server at mcp.swi-prolog.org for lookup".
+  MCP server at ai.swi-prolog.org/mcp for lookup".
 - Links to:
   - the style guide for models (§3c item 3, written elsewhere);
   - getting started;

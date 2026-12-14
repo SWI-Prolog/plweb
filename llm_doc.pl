@@ -62,7 +62,7 @@ same as what help/1 shows in a terminal and is produced by help_text/3.
   - `/api/apropos?q=Text` searches the names and summaries.
 */
 
-:- setting(mcp_url, atom, 'https://mcp.swi-prolog.org/mcp',
+:- setting(mcp_url, atom, 'https://ai.swi-prolog.org/mcp',
            "URL of the public MCP server for SWI-Prolog help").
 :- setting(public_url, atom, 'https://www.swi-prolog.org',
            "Base URL used in the links of the text documents").
