@@ -45,7 +45,7 @@
 :- use_module(library(uri)).
 :- use_module(library(strings)).
 
-:- use_module(examples, [example_files/2, example_path/2]).
+:- use_module(examples, [example_files/2, example_text/3]).
 
 /** <module> Documentation for language models
 
@@ -417,8 +417,7 @@ name_pi(Name, PI) :-
     ).
 
 example(Spec, File, How) :-
-    example_path(File, Path),
-    read_file_to_string(Path, Content, [encoding(utf8)]),
+    example_text(File, Content, _Approved),
     relation(How, Relation),
     format('~n----- example ~w.md (~w ~w) -----~n~n', [File, Relation, Spec]),
     format('~s', [Content]),

@@ -33,6 +33,7 @@
             examples//2,
             example_files/2,            % +Objs, -Files
             example_path/2,             % +File, -Path
+            example_text/3,             % +File, -Text, -Approved
             reindex_examples/0
           ]).
 :- use_module(library(http/html_write)).
@@ -51,6 +52,9 @@
 :- use_module(library(option)).
 :- use_module(library(http/http_json)).
 :- use_module(library(dcg/basics)).
+:- use_module(library(settings)).
+:- use_module(library(readutil)).
+:- use_module(library(uri)).
 
 :- use_module(wiki).
 :- use_module(messages).
@@ -64,6 +68,24 @@
 		   virtual(true)
 		 ]).
 :- html_resource(css('examples.css'), []).
+
+:- setting(github, atom, 'https://github.com/SWI-Prolog/plweb-examples',
+           "GitHub repository of the examples").
+:- setting(branch, atom, master,
+           "Branch of the examples repository that the site uses").
+
+/** <module> Examples for the manual
+
+Examples are Markdown files in the git repository data/git/examples.
+An example is not yet approved (reviewed by a human) if it contains a
+line
+
+    <!-- unapproved -->
+
+The site shows such examples marked, with a link to edit them on GitHub,
+and lists them at /examples/review.  Approving is done by removing this
+line.  The webhook /examples/pull updates the site.
+*/
 
 :- multifile
     prolog:doc_object_footer//2.
@@ -130,6 +152,7 @@ ex_html(More, File-How) -->
              [ div(class('ex-header'),
                    [ \ex_flag(Flag),
                      \ex_title(File, How),
+                     \ex_review(File),
                      \ex_authors(File)
                    ]),
                div(class('ex-content'),
@@ -146,6 +169,33 @@ ex_title(File, _) -->
     html(span(class(title), Title)).
 ex_title(_, _) -->
     [].
+
+%!  ex_review(+File)//
+%
+%   Mark examples that are not yet approved and link to the source on
+%   GitHub to review or edit the example.
+
+ex_review(File) -->
+    { github_edit_url(File, URL) },
+    (   { ex_unapproved(File) }
+    ->  html([ span([ class('ex-unapproved'),
+                      title('This example passed the automatic checks, \c
+                             but is not yet reviewed')
+                    ], 'not yet reviewed'),
+               a([class('ex-edit'), href(URL)], 'review on GitHub')
+             ])
+    ;   html(a([class('ex-edit'), href(URL)], 'edit'))
+    ).
+
+%!  github_edit_url(+File, -URL) is det.
+%
+%   URL is the GitHub page to edit the example File.
+
+github_edit_url(File, URL) :-
+    setting(github, Repo),
+    setting(branch, Branch),
+    uri_encoded(path, File, EncFile),
+    format(atom(URL), '~w/edit/~w/~w.md', [Repo, Branch, EncFile]).
 
 ex_authors(File) -->
     { ex_prop(File, author, Authors) }, !,
@@ -301,7 +351,14 @@ clean_examples :-
     retractall(ex_prop(_,_,_)).
 
 index_example(File) :-
-    ex_file_dom(File, DOM),
+    example_text(File, Text, Approved),
+    example_path(File, Path),
+    string_codes(Text, Codes),
+    wiki_file_codes_to_dom(Codes, Path, DOM),
+    (   Approved == false
+    ->  assertz(ex_prop(File, approved, false))
+    ;   true
+    ),
     index_code(File, DOM),
     (   dom_property(DOM, Prop, Value),
         assertz(ex_prop(File, Prop, Value)),
@@ -374,8 +431,41 @@ ex_directory(Path) :-
 %!  ex_file_dom(+File, -DOM) is det.
 
 ex_file_dom(File, DOM) :-
+    example_text(File, Text, _Approved),
     example_path(File, Path),
-    wiki_file_to_dom(Path, DOM).
+    string_codes(Text, Codes),
+    wiki_file_codes_to_dom(Codes, Path, DOM).
+
+%!  example_text(+File, -Text:string, -Approved:boolean) is det.
+%
+%   Text is the Markdown of the example File without the line that
+%   marks it as not approved.  Approved is `false` if this line is
+%   present.
+
+example_text(File, Text, Approved) :-
+    example_path(File, Path),
+    read_file_to_string(Path, Text0, [encoding(utf8)]),
+    split_string(Text0, "\n", "", Lines0),
+    exclude(unapproved_line, Lines0, Lines),
+    (   Lines == Lines0
+    ->  Approved = true,
+        Text = Text0
+    ;   Approved = false,
+        atomic_list_concat(Lines, '\n', Text1),
+        atom_string(Text1, Text)
+    ).
+
+unapproved_line(Line) :-
+    split_string(Line, "", " \t\r", [Stripped]),
+    Stripped == "<!-- unapproved -->".
+
+%!  ex_unapproved(?File) is nondet.
+%
+%   True when File is an example that is not yet approved.
+
+ex_unapproved(File) :-
+    index_examples,
+    ex_prop(File, approved, false).
 
 %!  example_path(+File, -Path) is det.
 %
@@ -747,6 +837,88 @@ pull_examples :-
 		 *******************************/
 
 :- http_handler(root(examples/pull), pull_examples, []).
+:- http_handler(root(examples/review), review_examples, []).
+
+%!  review_examples(+Request)
+%
+%   List the examples that are not yet approved.
+
+review_examples(_Request) :-
+    findall(File, ex_unapproved(File), Files0),
+    sort(Files0, Files),
+    length(Files, Count),
+    reply_html_page(
+        pldoc(default),
+        title('Examples awaiting review'),
+        [ h1('Examples awaiting review'),
+          \review_intro(Count),
+          \review_table(Files)
+        ]).
+
+review_intro(Count) -->
+    { setting(github, Repo) },
+    html([ p([ 'The examples below passed the automatic checks: their \c
+                queries were run and produce the answers shown.  They are \c
+                not yet reviewed by a human.  To approve an example, edit it \c
+                on GitHub, check the text and remove the line ',
+               code('<!-- unapproved -->'), '.  The site is updated \c
+                when the change is pushed to the ',
+               a(href(Repo), 'examples repository'), '.'
+             ]),
+           p('~D examples await review.'-[Count])
+         ]).
+
+review_table([]) -->
+    !.
+review_table(Files) -->
+    html(table(class(review),
+               [ tr([th('Example'), th('Predicates'), th('')])
+               | \review_rows(Files)
+               ])).
+
+review_rows([]) --> [].
+review_rows([H|T]) --> review_row(H), review_rows(T).
+
+review_row(File) -->
+    { github_edit_url(File, Edit),
+      findall(PI, about(File, PI), PIs0),
+      sort(PIs0, PIs)
+    },
+    html(tr([ td([ \review_title(File), br([]), code(File) ]),
+              td(\review_pis(PIs)),
+              td(a(href(Edit), 'review on GitHub'))
+            ])).
+
+review_title(File) -->
+    { ex_prop(File, title, Title) }, !,
+    html(b(Title)).
+review_title(_) -->
+    [].
+
+review_pis([]) --> [].
+review_pis([H|T]) -->
+    { format(atom(Obj), '~w', [H]),
+      uri_encoded(query_value, Obj, Enc),
+      format(atom(HREF), '/pldoc/doc_for?object=~w', [Enc])
+    },
+    html(a(href(HREF), code(Obj))),
+    (   { T == [] }
+    ->  []
+    ;   html(', '),
+        review_pis(T)
+    ).
+
+%   The predicates an example is about: named after it or mentioned in
+%   the title.
+
+about(File, PI) :-
+    ex_prop(File, titleref, PI).
+about(File, Name/Arity) :-
+    file_base_name(File, Base),
+    atom_codes(Base, Codes),
+    phrase((string(NameCodes), integer(Arity)), Codes),
+    atom_codes(Name, NameCodes),
+    documented(Name/Arity).
 
 pull_examples(Request) :-
     webhook_authorized(Request),

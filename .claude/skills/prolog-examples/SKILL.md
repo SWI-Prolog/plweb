@@ -59,6 +59,9 @@ example.  Use the scratchpad.
      several predicates).
 5. **Write.**  A `# Title`, a few sentences, program blocks and query
    blocks.  Keep it short: a reader should take it in at a glance.
+   - The first line of every new file is `<!-- unapproved -->`.  The
+     site marks such examples as not yet reviewed; Jan removes the line
+     when approving the example.  Never remove it yourself.
    - Prefer a small realistic task over a toy.  Use generic names.
    - Use modern, idiomatic SWI-Prolog: no `assert/1`, `not/1`,
      `concat_atom/3` or other legacy idioms.  Use library predicates
