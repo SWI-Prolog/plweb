@@ -42,6 +42,7 @@
 :- use_module(library(http/http_dispatch)).
 :- use_module(library(http/http_parameters)).
 :- use_module(library(pldoc/doc_html), [object_name//2]).
+:- use_module(llm_doc, [object_help_url/2]).
 :- use_module(library(uri)).
 :- use_module(library(option)).
 :- use_module(library(dcg/high_order)).
@@ -82,6 +83,7 @@ user:body(Style, Body) -->
 	},
 	outer_container(
 	    [ \title_area(Style),
+	      \text_alternate(Style),
 	      \menubar(Style),
 	      div(class(breadcrumb), []),
 	      div(class(['inner-contents', ContentClass]),
@@ -104,6 +106,21 @@ user:body(default, Body) --> !,
 	html(body(class(plain), Body)).
 user:body(Style, _Body) -->
 	html(div('Unknown page style ~q'-[Style])).
+
+%%	text_alternate(+Style)//
+%
+%	For documentation pages, add a link to the plain text version
+%	that is intended for language models.  See llm_doc.pl.
+
+text_alternate(pldoc(object(Obj))) -->
+	{ catch(object_help_url(Obj, URL), _, fail) }, !,
+	html_post(head,
+		  link([ rel(alternate),
+			 type('text/plain'),
+			 href(URL)
+		       ])).
+text_alternate(_) -->
+	[].
 
 %%	page_style(+Style, -Options) is semidet.
 %

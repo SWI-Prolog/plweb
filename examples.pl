@@ -31,6 +31,8 @@
           [ ex_xref/3,                  % Id,Code,XRef
             index_examples/0,
             examples//2,
+            example_files/2,            % +Objs, -Files
+            example_path/2,             % +File, -Path
             reindex_examples/0
           ]).
 :- use_module(library(http/html_write)).
@@ -71,18 +73,18 @@ prolog:doc_object_footer(Objs, Options) -->
 
 %!  examples(+Objs, +Options)
 %
-%   Include examples for the predicate PI.
+%   Include examples for the predicate PI.  Nothing is included when
+%   rendering for use outside the server (option server(false)), e.g.,
+%   help_text/3.  The plain text documentation in llm_doc.pl adds the
+%   Markdown source of the examples instead.
 
+examples(_Objs, Options) -->
+    { option(server(false), Options) },
+    !.
 examples(Objs, _Options) -->
-    { index_examples,
-      findall(Ex-How, (member(Obj,Objs),example(Obj, Ex, How)), Refs0),
-      Refs0 \== [],
-      !,
-      keysort(Refs0, Refs),
-      group_pairs_by_key(Refs, Grouped0),
-      map_list_to_pairs(ex_score, Grouped0, Scored),
-      sort(1, >=, Scored, Sorted),
-      pairs_values(Sorted, Grouped)
+    { example_files(Objs, Grouped),
+      Grouped \== [],
+      !
     },
     html_requires(pldoc_examples),
     html_requires(css('examples.css')),
@@ -92,6 +94,20 @@ examples(Objs, _Options) -->
              ])).
 examples(_,_) -->
     [].
+
+%!  example_files(+Objs, -Files) is det.
+%
+%   Files is a list File-How for the  examples that relate to one of
+%   Objs, best first.  How is a list of reference types (see rank/2).
+
+example_files(Objs, Grouped) :-
+    index_examples,
+    findall(Ex-How, (member(Obj,Objs),example(Obj, Ex, How)), Refs0),
+    keysort(Refs0, Refs),
+    group_pairs_by_key(Refs, Grouped0),
+    map_list_to_pairs(ex_score, Grouped0, Scored),
+    sort(1, >=, Scored, Sorted),
+    pairs_values(Sorted, Grouped).
 
 ex_list([One]) -->
     { One = _File-How,
@@ -335,7 +351,15 @@ ex_file(File) :-
                        access(read)
                      ]),
     directory_file_path(ExDir, FileEx, Path),
+    \+ not_an_example(FileEx),
     file_name_extension(File, md, FileEx).
+
+%   The repository README and the documentation of its tools are not
+%   examples.
+
+not_an_example('README.md').
+not_an_example(File) :-
+    sub_atom(File, 0, _, _, 'tools/').
 
 ex_directory(Path) :-
     ex_repo(ExDir),
@@ -350,11 +374,19 @@ ex_directory(Path) :-
 %!  ex_file_dom(+File, -DOM) is det.
 
 ex_file_dom(File, DOM) :-
+    example_path(File, Path),
+    wiki_file_to_dom(Path, DOM).
+
+%!  example_path(+File, -Path) is det.
+%
+%   Path is the absolute file name of the Markdown source of the
+%   example File.
+
+example_path(File, Path) :-
     absolute_file_name(examples(File), Path,
                        [ access(read),
                          extensions([md])
-                       ]),
-    wiki_file_to_dom(Path, DOM).
+                       ]).
 
 %!  dom_code(+DOM, -Code, -Attrs) is nondet.
 %

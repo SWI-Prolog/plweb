@@ -44,6 +44,7 @@
                 examples,
                 blog,
                 api,
+                llm_doc,
                 wiki_edit,
                 stats,
                 pack,
