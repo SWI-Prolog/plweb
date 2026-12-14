@@ -78,7 +78,9 @@ example.  Use the scratchpad.
      memberchk/2 on a fixed list, explicit imports of library(apply)
      and library(yall) with `{Free}/` for lambdas,
      abolish_table_subgoals/1, arithmetic predicates for numbers,
-     backquoted operators and absolute URLs in links.
+     backquoted operators and absolute URLs in links.  For
+     collecting, counting or checking solutions follow the table in
+     `usage/collecting-solutions.md` of the examples repository.
    - Use the simplest form of a predicate: only request what the
      example uses (e.g., no `process(PID)` without process_wait/2).
    - Every remark must support the point of the example.  Leave out
