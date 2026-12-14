@@ -8,12 +8,11 @@ for [[Ubuntu][http://www.ubuntu.com/]] and [[flatpak
 images][</build/flatpak.html>]]
 [[flatpak.png;width="16px"][https://flathub.org/apps/org.swi_prolog.swipl]]
 
-
 [[WIP.png;align="left",width="24px"][</ChangeLog?branch=development>]]
 Examine the [[ChangeLog][</ChangeLog?branch=development>]].
 
 [[signpath.png;align="left",width="24px"][https://signpath.org/]]
-The Windows installers for version 11.1.1 and later are signed.  Free
+The Windows installers for version 11.1.1-2 and later are signed.  Free
 code signing provided by [SignPath.io](https://signpath.io/), certificate
 by [SignPath Foundation](https://signpath.org/).  The
 [[daily builds][</download/daily/bin/>]] are not signed.

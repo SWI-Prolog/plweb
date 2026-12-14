@@ -856,7 +856,8 @@ needs_envelope(File) :-
 %
 %	True when File is a Windows installer that is signed using
 %	SignPath.  Signing started with 11.0.3 (stable) and 11.1.1
-%	(development).  The daily builds are not signed.
+%	(development), except for the first build 11.1.1-1.  The daily
+%	builds are not signed.
 
 signed_file(File) :-
 	\+ sub_atom(File, _, _, _, 'daily/'),
@@ -865,10 +866,12 @@ signed_file(File) :-
 	phrase(file(bin, windows(_), Version, []), Codes),
 	signed_version(Version).
 
-signed_version(version(Major, Minor, Patch, _)) :-
+signed_version(version(Major, Minor, Patch, Build)) :-
 	V is Major*10000+Minor*100+Patch,
-	(   V >= 110101
+	(   V > 110101
 	->  true
+	;   V =:= 110101
+	->  Build \== '1'			% 11.1.1-1 is not signed
 	;   V >= 110003,
 	    V < 110100
 	).
@@ -936,7 +939,7 @@ envelope(File) -->
 	html({|html(Base, Hash, VTHREF, VTLogo, Alert)||
 <p><img src=Alert style="float:left">
 This file is <b>not signed</b>.  Windows installers for releases
-11.0.3 (stable) and 11.1.1 (development) and later are signed;
+11.0.3 (stable) and 11.1.1-2 (development) and later are signed;
 older releases and the daily builds are not.
 </p>
 
