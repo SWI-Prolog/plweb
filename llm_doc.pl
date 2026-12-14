@@ -43,6 +43,7 @@
 :- use_module(library(dcg/basics)).
 :- use_module(library(settings)).
 :- use_module(library(uri)).
+:- use_module(library(strings)).
 
 :- use_module(examples, [example_files/2, example_path/2]).
 
@@ -57,6 +58,7 @@ same as what help/1 shows in a terminal and is produced by help_text/3.
     non-terminal, function or C function, followed by the examples
     for it.
   - `/api/help?section=Label` gives a manual section.
+  - `/api/examples?object=Spec` gives only the examples.
   - `/api/apropos?q=Text` searches the names and summaries.
 */
 
@@ -66,10 +68,13 @@ same as what help/1 shows in a terminal and is produced by help_text/3.
            "Base URL used in the links of the text documents").
 :- setting(max_examples, nonneg, 3,
            "Maximum number of examples added to /api/help").
+:- setting(max_examples_all, nonneg, 10,
+           "Maximum number of examples returned by /api/examples").
 
 :- http_handler(root('llms.txt'), llms_txt,    []).
 :- http_handler(root(api/help),   api_help,    []).
 :- http_handler(root(api/apropos), api_apropos, []).
+:- http_handler(root(api/examples), api_examples, []).
 
 
                 /*******************************
@@ -80,34 +85,40 @@ same as what help/1 shows in a terminal and is produced by help_text/3.
 %
 %   HTTP handler for `/api/help`.  Parameters are `object`, a predicate
 %   indicator or other help/1 notation, or `section`, the label of a
-%   manual section, e.g. `tabling`.
+%   manual section, e.g. `tabling`.  The parameter `examples` is one of
+%   `best` (default), `none` or `all`.  `best` adds the examples that
+%   are about the object (rather than using it), at most `max_examples`,
+%   and a line that points at the other examples.
 
 api_help(Request) :-
     cors_enable,
     http_parameters(Request,
                     [ object(ObjText,  [optional(true), string]),
-                      section(Section, [optional(true), atom])
+                      section(Section, [optional(true), atom]),
+                      examples(ExMode, [ oneof([best,none,all]),
+                                         default(best)
+                                       ])
                     ]),
     (   nonvar(ObjText)
     ->  (   text_object(ObjText, Spec)
-        ->  help_reply(Request, Spec, ObjText)
+        ->  help_reply(Request, Spec, ObjText, ExMode)
         ;   text_reply(400, "Cannot parse object ~q.  Use e.g., \c
                              append/3, phrase//2 or append.~n", [ObjText])
         )
     ;   nonvar(Section)
     ->  section_label(Section, Label),
-        help_reply(Request, section(Label), Section)
+        help_reply(Request, section(Label), Section, best)
     ;   text_reply(400, "Missing parameter object or section~n", [])
     ).
 
-help_reply(Request, section(Label), _Query) :-
+help_reply(Request, section(Label), _Query, _ExMode) :-
     man_object_property(section(0, _, Label, _), summary(Title)),
     !,
     text_header,
     format('~s~n', [Title]),
     subsections(Request, section(Label)),
     html_link(Request, section(Label)).
-help_reply(Request, Spec, _Query) :-
+help_reply(Request, Spec, _Query, ExMode) :-
     help_text(Spec, Text, [width(80)]),
     !,
     text_header,
@@ -117,9 +128,9 @@ help_reply(Request, Spec, _Query) :-
     ;   nl
     ),
     subsections(Request, Spec),
-    examples(Spec),
+    help_examples(ExMode, Request, Spec),
     html_link(Request, Spec).
-help_reply(Request, Spec, Query) :-
+help_reply(Request, Spec, Query, _ExMode) :-
     format('Status: 404~n'),
     text_header,
     format('No documentation for ~s~n', [Query]),
@@ -289,28 +300,104 @@ num_part(Atom, Part) :-
     ;   Part = Atom
     ).
 
-%!  examples(+Spec) is det.
+%!  help_examples(+Mode, +Request, +Spec) is det.
 %
 %   Add the source of the examples for Spec.  The examples are Markdown
 %   files that are verified by running them.
 
-examples(Spec) :-
-    spec_pis(Spec, PIs),
-    PIs \== [],
-    example_files(PIs, Files0),
-    Files0 \== [],
+help_examples(none, _, _) :-
+    !.
+help_examples(Mode, Request, Spec) :-
+    spec_examples(Spec, Files),
+    Files \== [],
     !,
-    setting(max_examples, Max),
-    length(Files0, Count),
-    (   Count > Max
-    ->  length(Files, Max),
-        append(Files, _, Files0)
-    ;   Files = Files0
+    (   Mode == all
+    ->  setting(max_examples_all, Max),
+        Show0 = Files
+    ;   setting(max_examples, Max),
+        include(strong_example, Files, Show0)
     ),
-    format('~nExamples (verified by running them):~n'),
-    forall(member(File-_How, Files),
-           example(File)).
-examples(_).
+    first_n(Max, Show0, Show),
+    length(Files, Count),
+    length(Show, Shown),
+    (   Show == []
+    ->  true
+    ;   format('~nExamples (verified by running them):~n'),
+        forall(member(File-How, Show),
+               example(Spec, File, How))
+    ),
+    (   Count > Shown
+    ->  More is Count-Shown,
+        examples_url(Request, Spec, URL),
+        (   Shown == 0
+        ->  format('~n~d examples: ~w~n', [More, URL])
+        ;   format('~n~d more examples: ~w~n', [More, URL])
+        )
+    ;   true
+    ).
+help_examples(_, _, _).
+
+%!  spec_examples(+Spec, -Files) is det.
+%
+%   Files is a list File-How of examples for Spec, best first.
+
+spec_examples(Spec, Files) :-
+    spec_pis(Spec, PIs),
+    (   PIs == []
+    ->  Files = []
+    ;   example_files(PIs, Files)
+    ).
+
+%   An example is about the object if it is named after it or the
+%   object appears in its title.
+
+strong_example(_File-How) :-
+    (   memberchk(file, How)
+    ->  true
+    ;   memberchk(titleref, How)
+    ).
+
+examples_url(Request, Spec, URL) :-
+    format(string(Obj), '~w', [Spec]),
+    public_url(Request, '/api/examples', [object(Obj)], URL).
+
+%!  api_examples(+Request)
+%
+%   HTTP handler for `/api/examples?object=Spec`, which returns only the
+%   examples for Spec, best first.  Each example says whether it is
+%   about Spec or only uses it.
+
+api_examples(Request) :-
+    cors_enable,
+    setting(max_examples_all, Default),
+    http_parameters(Request,
+                    [ object(ObjText, [string]),
+                      limit(Limit, [between(1, 100), default(Default)])
+                    ]),
+    (   text_object(ObjText, Spec)
+    ->  spec_examples(Spec, Files),
+        (   Files == []
+        ->  format('Status: 404~n'),
+            text_header,
+            format('No examples for ~s~n', [ObjText]),
+            (   help_text(Spec, _, [])
+            ->  object_help_url(Spec, Rel),
+                public_url_rel(Request, Rel, URL),
+                format('Documentation: ~w~n', [URL])
+            ;   true
+            )
+        ;   first_n(Limit, Files, Show),
+            length(Files, Count),
+            length(Show, Shown),
+            text_header,
+            format('Examples for ~s (verified by running them), \c
+                    ~d of ~d~n', [ObjText, Shown, Count]),
+            forall(member(File-How, Show),
+                   example(Spec, File, How))
+        )
+    ;   text_reply(400, "Cannot parse object ~q.  Use e.g., \c
+                         append/3, phrase//2 or append.~n", [ObjText])
+    ).
 
 spec_pis(Name/Arity,  [Name/Arity]) :- !.
 spec_pis(Name//Arity, [Name//Arity]) :- !.
@@ -329,15 +416,27 @@ name_pi(Name, PI) :-
     ;   PI = Name//_
     ).
 
-example(File) :-
+example(Spec, File, How) :-
     example_path(File, Path),
     read_file_to_string(Path, Content, [encoding(utf8)]),
-    format('~n----- example ~w.md -----~n~n', [File]),
+    relation(How, Relation),
+    format('~n----- example ~w.md (~w ~w) -----~n~n', [File, Relation, Spec]),
     format('~s', [Content]),
     (   string_concat(_, "\n", Content)
     ->  true
     ;   nl
     ).
+
+relation(How, about) :-
+    strong_example(_-How),
+    !.
+relation(How, uses) :-
+    (   memberchk(query, How)
+    ->  true
+    ;   memberchk(called, How)
+    ),
+    !.
+relation(_, mentions).
 
 html_link(Request, Spec) :-
     (   object_html_url(Request, Spec, URL)
@@ -524,35 +623,44 @@ llms_txt(Request) :-
     Major is V // 10000,
     Minor is (V // 100) mod 100,
     Patch is V mod 100,
+    format(string(Version), '~d.~d.~d', [Major, Minor, Patch]),
     setting(mcp_url, MCP),
     public_url(Request, '/api/help', [object('append/3')], HelpEx),
     public_url(Request, '/api/help', [object(append)], HelpEx2),
+    public_url(Request, '/api/examples', [object('append/3')], ExEx),
     public_url(Request, '/api/help', [section(tabling)], SecEx),
     public_url(Request, '/api/apropos', [q('read json')], AproposEx),
-    format('# SWI-Prolog~n~n'),
-    format('> SWI-Prolog is a free, comprehensive implementation of the \c
-            Prolog language, ISO compliant and extended with modules, \c
-            tabling, constraints, threads, strings and dicts, and an \c
-            extensive library.  This documentation is for version \c
-            ~d.~d.~d.~n~n', [Major, Minor, Patch]),
-    format('The documentation is available as plain text, the same text \c
-            that `help/1` shows in the Prolog toplevel.  Predicate \c
-            documentation includes the line that loads the library and \c
-            verified examples.~n~n'),
-    format('## Documentation services~n~n'),
-    format('- [Help for a predicate](~w): use `object=Name/Arity`, \c
-            `Name//Arity` for a DCG non-terminal, `Name` for all \c
-            predicates with that name, `f(Name/Arity)` for an arithmetic \c
-            function or `c(Name)` for a C API function.  \c
-            Example: <~w>~n', [HelpEx, HelpEx2]),
-    format('- [Manual section](~w): use `section=Label`.  The text lists \c
-            the subsections.~n', [SecEx]),
-    format('- [Search](~w): searches the names and summaries of the \c
-            documentation.  Parameters: `q`, `limit` (default 20), \c
-            `offset`, and `type` (one of `predicate`, `function`, \c
-            `section`, `c_function`).~n', [AproposEx]),
-    format('- MCP server: ~w gives the same documentation to MCP clients, \c
-            together with tools to inspect source code.~n~n', [MCP]),
+    write({|string(Version, HelpEx, HelpEx2, ExEx, SecEx, AproposEx, MCP)||
+           |# SWI-Prolog
+           |
+           |> SWI-Prolog is a free, comprehensive implementation of the
+           |> Prolog language, ISO compliant and extended with modules,
+           |> tabling, constraints, threads, strings and dicts, and an
+           |> extensive library.  This documentation is for version {Version}.
+           |
+           |The documentation is available as plain text, the same text that
+           |`help/1` shows in the Prolog toplevel.  Predicate documentation
+           |includes the line that loads the library and verified examples.
+           |
+           |## Documentation services
+           |
+           |- [Help for a predicate]({HelpEx}): use `object=Name/Arity`,
+           |  `Name//Arity` for a DCG non-terminal, `Name` for all predicates
+           |  with that name, `f(Name/Arity)` for an arithmetic function or
+           |  `c(Name)` for a C API function.  Example: <{HelpEx2}>
+           |- [Examples]({ExEx}): verified usage examples for an object, best
+           |  first.  /api/help includes the examples that are about the
+           |  object; use `examples=none` or `examples=all` to change this.
+           |- [Manual section]({SecEx}): use `section=Label`.  The text lists
+           |  the subsections.
+           |- [Search]({AproposEx}): searches the names and summaries of the
+           |  documentation.  Parameters: `q`, `limit` (default 20), `offset`,
+           |  and `type` (one of `predicate`, `function`, `section`,
+           |  `c_function`).
+           |- MCP server: {MCP} gives the same documentation to MCP clients,
+           |  together with tools to inspect source code.
+           |
+           |}),
     format('## Manual~n~n'),
     forall(manual_section(Num, Label, Title),
            ( section_url(Request, Label, URL),
@@ -563,9 +671,13 @@ llms_txt(Request) :-
            ( section_url(Request, Label, URL),
              format('- [~s](~w)~n', [Title, URL])
            )),
-    format('~n## Packages~n~n'),
-    format('Packages are part of the distribution, but documented \c
-            separately.~n~n'),
+    write({|string||
+           |
+           |## Packages
+           |
+           |Packages are part of the distribution, but documented separately.
+           |
+           |}),
     forall(package_doc(Label, Title),
            ( section_url(Request, Label, URL),
              format('- [~s](~w)~n', [Title, URL])

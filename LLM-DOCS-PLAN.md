@@ -45,6 +45,15 @@ already produce.  Not committed yet.
   - `manual_section` uses help_text/2;
   - 6 new tests.
 
+- Examples (later the same day):
+  - `/api/examples?object=Spec[&limit=N]` returns the examples only, best
+    first; each is marked "about", "uses" or "mentions" the object.
+  - `/api/help` has `examples=best|none|all`.  `best` (the default)
+    includes only the examples about the object and adds a line
+    "N more examples: URL".
+  - MCP has a `predicate_examples` tool that fetches from `/api/examples`
+    (setting `mcp_server_prolog_help:examples_url`).
+
 Still open:
 - pldoc's `object_changelog` (cmake -DCHANGELOG=ON) may already provide
   "Since:" (§3); check whether the site can use it.
@@ -52,7 +61,6 @@ Still open:
   - the LaTeX backquote in format/2 shows as ‘;
   - `''` in json_read_dict/3 shows as ”.
 - apropos ranks the chapter "tabling" below its subsections.
-- The MCP server could point to or include the examples.
 
 ## 0. Decisions needed first
 
