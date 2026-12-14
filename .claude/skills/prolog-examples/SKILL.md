@@ -73,6 +73,20 @@ example.  Use the scratchpad.
      tag does not matter.  Write a space between a symbol character
      and `#{`: `location: #{file:F}`, `X = #{a:1}`.  Without it,
      `:#` or `=#` is read as one atom and the clause does not compile.
+   - Follow the style guide in README.md.  It includes rules learned
+     from reviews: no findall/3 over member/2, facts instead of
+     memberchk/2 on a fixed list, explicit imports of library(apply)
+     and library(yall) with `{Free}/` for lambdas,
+     abolish_table_subgoals/1, arithmetic predicates for numbers,
+     backquoted operators and absolute URLs in links.
+   - Use the simplest form of a predicate: only request what the
+     example uses (e.g., no `process(PID)` without process_wait/2).
+   - Every remark must support the point of the example.  Leave out
+     side remarks (e.g., on the order of answers).
+   - Where they exist, point at the ISO equivalent and at the more
+     traditional approach (e.g., sub_atom/5 and DCGs for sub_string/5).
+   - In DCG bodies, match a known list with `string(L)` rather than a
+     bare variable.
    - Code that shows a mistake or pitfall goes in a ```` ```wrong ````
      block (rendered with a red border, still checked).  Show the
      right way in a separate normal block.  Use different predicate
