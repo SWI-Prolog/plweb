@@ -67,6 +67,10 @@ example.  Use the scratchpad.
      `concat_atom/3` or other legacy idioms.  Use library predicates
      instead of hand-written loops, `aggregate_all/3` for counting,
      strings for text, dicts where they fit.
+   - Anonymous dicts use the tag `#`: write `#{a:1}`, not `_{a:1}`, and
+     `dict_pairs(Dict, #, Pairs)` or `dict_create(Dict, #, Pairs)`
+     when creating a dict.  `_` is fine when only reading a dict whose
+     tag does not matter.
    - Code that shows a mistake or pitfall goes in a ```` ```wrong ````
      block (rendered with a red border, still checked).  Show the
      right way in a separate normal block.  Use different predicate
