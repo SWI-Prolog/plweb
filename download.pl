@@ -238,7 +238,8 @@ file_description(file(bin, PlatForm, Version, _, Path)) -->
 		   \platform(PlatForm)
 		 ]),
 	       \platform_notes(PlatForm, Path),
-	       \checksum(Path)
+	       \checksum(Path),
+	       \signature(Path)
 	     ]).
 file_description(file(src, Format, Version, _, Path)) -->
 	{ down_file_href(Path, HREF)
@@ -294,6 +295,29 @@ checksum(Path) -->
 		 [ span(class('checkum-header'), 'SHA256'), :,
 		   span(class([checksum,sha256]), SHA256)
 		 ])).
+
+%%	signature(+Path)//
+%
+%	Indicate that a file is signed.
+
+signature(Path) -->
+	{ signed_file(Path), !,
+	  http_absolute_location(icons('signpath.png'), Logo, [])
+	},
+	html(div(class(signature),
+		 [ img([src(Logo), alt('SignPath'), class('signpath-logo')]),
+		   span(class('signature-header'), 'Signed'), ' ',
+		   \signpath_credits
+		 ])).
+signature(_) -->
+	[].
+
+signpath_credits -->
+	html([ 'Free code signing provided by ',
+	       a(href('https://signpath.io/'), 'SignPath.io'),
+	       ', certificate by ',
+	       a(href('https://signpath.org/'), 'SignPath Foundation'), '.'
+	     ]).
 
 down_file_href(Path, HREF) :-
 	absolute_file_name(download(.),
@@ -801,7 +825,8 @@ download_daily(_Request) :-
 explain_win_daily -->
 	html({|html||
 	      <p>The table below provides access to the most recent 7
-	      daily builds of SWI-Prolog for Windows.  The build is done
+	      daily builds of SWI-Prolog for Windows.  The daily builds
+	      are <b>not signed</b>.  The build is done
 	      automatically from the
 	      <a href="https://github.com/SWI-Prolog/swipl-devel.git">GIT sources</a>.
 	      The files use the following naming convention:
@@ -827,6 +852,27 @@ explain_win_daily -->
 needs_envelope(File) :-
 	file_name_extension(_, exe, File).
 
+%%	signed_file(+File) is semidet.
+%
+%	True when File is a Windows installer that is signed using
+%	SignPath.  Signing started with 11.0.3 (stable) and 11.1.1
+%	(development).  The daily builds are not signed.
+
+signed_file(File) :-
+	\+ sub_atom(File, _, _, _, 'daily/'),
+	file_base_name(File, Base),
+	atom_codes(Base, Codes),
+	phrase(file(bin, windows(_), Version, []), Codes),
+	signed_version(Version).
+
+signed_version(version(Major, Minor, Patch, _)) :-
+	V is Major*10000+Minor*100+Patch,
+	(   V >= 110101
+	->  true
+	;   V >= 110003,
+	    V < 110100
+	).
+
 add_envelope(File, Envelope) :-
 	needs_envelope(File),
 	!,
@@ -846,26 +892,60 @@ envelope(File) :-
 	    \tampered(File, OkHash, NewHash)).
 envelope(File) :-
 	file_base_name(File, Base),
+	(   signed_file(File)
+	->  Title = 'Download a signed Windows installer'
+	;   Title = 'Download a binary file'
+	),
 	reply_html_page(
-	    download(Base, 'Download binary'),
-	    title('Download a binary file'),
+	    download(Base, Title),
+	    title(Title),
 	    \envelope(File)).
 
 envelope(File) -->
+	{ signed_file(File), !,
+	  http_absolute_location(icons('signpath.png'), Logo, []),
+	  envelope_data(File, Base, Hash, VTHREF, VTLogo)
+	},
+	html({|html(Logo)||
+<p><img src=Logo alt="SignPath" style="float:left; width:48px; margin-right:1ex">
+This Windows installer is <b>digitally signed</b>.
+	     |}),
+	html(p(\signpath_credits)),
+	html({|html(Base, Hash, VTHREF, VTLogo)||
+<p>
+The signature guarantees that the installer has not been modified
+since it was signed.  To check the signature, right-click the
+downloaded file, select <b>Properties</b> and open the <b>Digital
+Signatures</b> tab.  Antivirus software may occasionally still
+<a href="https://en.wikipedia.org/wiki/Antivirus_software#Problems_caused_by_false_positives">falsely classify</a>
+a new release as malicious.  You can use
+<a href="https://www.virustotal.com/gui/home/url">virustotal</a> to
+check the file with a large number of antivirus programs.
+</p>
+
+<table>
+<tr><td><td><a href=Base>Download <code>Base</code></a>
+<span style="color:#888; font-size:small;">(SHA256: <code>Hash</code>)</span></tr>
+<tr><td style="text-align:right"><img src=VTLogo style="width:1.5ex"><td><a href=VTHREF>VIRUSTOTAL Scan Result</a></tr>
+</table>
+	     |}).
+envelope(File) -->
 	{ http_absolute_location(icons('alert.gif'), Alert, []),
-	  http_absolute_location(icons('vt_logo.png'), VTLogo, []),
-	  download_file(File, AbsFile),
-	  file_checksum(AbsFile, Hash),
-	  file_base_name(File, Base),
-	  format(atom(VTHREF), 'https://www.virustotal.com/file/~w/analysis/', Hash)
+	  envelope_data(File, Base, Hash, VTHREF, VTLogo)
 	},
 	html({|html(Base, Hash, VTHREF, VTLogo, Alert)||
 <p><img src=Alert style="float:left">
+This file is <b>not signed</b>.  Windows installers for releases
+11.0.3 (stable) and 11.1.1 (development) and later are signed;
+older releases and the daily builds are not.
+</p>
+
+<p>
 Windows antivirus software works using <i>signatures</i> and <i>heuristics</i>.
 Using the huge amount of virusses and malware known today, arbitrary executables
 are often <a href="https://en.wikipedia.org/wiki/Antivirus_software#Problems_caused_by_false_positives">falsily classified as malicious</a>.
 <a href="https://safebrowsing.google.com/">Google Safe Browsing</a>, used by
-most modern browsers, therefore often classifies our Windows binaries as
+most modern browsers, therefore often classifies unsigned Windows binaries as
 malware. You can use e.g., <a href="https://www.virustotal.com/gui/home/url">virustotal</a> to verify files with a large number of antivirus programs.
 </p>
 
@@ -895,6 +975,13 @@ $(function() {
 });
 
 		  |}).
+
+envelope_data(File, Base, Hash, VTHREF, VTLogo) :-
+	http_absolute_location(icons('vt_logo.png'), VTLogo, []),
+	download_file(File, AbsFile),
+	file_checksum(AbsFile, Hash),
+	file_base_name(File, Base),
+	format(atom(VTHREF), 'https://www.virustotal.com/file/~w/analysis/', Hash).
 
 tampered(File, OkHash, NewHash) -->
 	{ http_absolute_location(icons('alert.gif'), Alert, [])

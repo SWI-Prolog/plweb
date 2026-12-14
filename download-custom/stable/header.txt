@@ -18,6 +18,11 @@ LinuxOnAndroid][</build/linuxonandroid.html>]]
 check the [[windows release notes][</windows.html>]] (also in the
 SWI-Prolog startup menu of your installed version) for details.
 
+[[signpath.png;align="left",width="24px"][https://signpath.org/]]
+The Windows installers for version 11.0.3 and later are signed.  Free
+code signing provided by [SignPath.io](https://signpath.io/), certificate
+by [SignPath Foundation](https://signpath.org/).
+
 [[WIP.png;align="left",width="24px"][</ChangeLog?branch=stable>]]
 Examine the [[ChangeLog][</ChangeLog?branch=stable>]].
 
