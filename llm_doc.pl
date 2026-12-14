@@ -322,7 +322,8 @@ help_examples(Mode, Request, Spec) :-
     length(Show, Shown),
     (   Show == []
     ->  true
-    ;   format('~nExamples (verified by running them):~n'),
+    ;   format('~nExamples (verified by running them; code blocks \c
+                marked ```wrong show mistakes to avoid):~n'),
         forall(member(File-How, Show),
                example(Spec, File, How))
     ),
@@ -392,6 +393,7 @@ api_examples(Request) :-
             text_header,
             format('Examples for ~s (verified by running them), \c
                     ~d of ~d~n', [ObjText, Shown, Count]),
+            format('Code blocks marked ```wrong show mistakes to avoid.~n'),
             forall(member(File-How, Show),
                    example(Spec, File, How))
         )

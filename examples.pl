@@ -178,13 +178,15 @@ ex_title(_, _) -->
 ex_review(File) -->
     { github_edit_url(File, URL) },
     (   { ex_unapproved(File) }
-    ->  html([ span([ class('ex-unapproved'),
-                      title('This example passed the automatic checks, \c
-                             but is not yet reviewed')
-                    ], 'not yet reviewed'),
-               a([class('ex-edit'), href(URL)], 'review on GitHub')
-             ])
-    ;   html(a([class('ex-edit'), href(URL)], 'edit'))
+    ->  html(a([ class(['ex-edit', 'ex-review']),
+                 href(URL), target('_blank'), rel(noopener),
+                 title('Not yet reviewed.  This example passed the \c
+                        automatic checks.')
+               ], 'review on GitHub'))
+    ;   html(a([ class('ex-edit'),
+                 href(URL), target('_blank'), rel(noopener),
+                 title('Edit this example on GitHub')
+               ], 'edit'))
     ).
 
 %!  github_edit_url(+File, -URL) is det.
@@ -881,13 +883,42 @@ review_rows([H|T]) --> review_row(H), review_rows(T).
 
 review_row(File) -->
     { github_edit_url(File, Edit),
-      findall(PI, about(File, PI), PIs0),
-      sort(PIs0, PIs)
+      findall(PI, about(File, PI), Primary0),
+      sort(Primary0, Primary),
+      findall(PI, ( appears(File, PI),
+                    \+ control(PI),
+                    documented(PI)
+                  ), All0),
+      sort(All0, All),
+      ord_subtract(All, Primary, Other)
     },
     html(tr([ td([ \review_title(File), br([]), code(File) ]),
-              td(\review_pis(PIs)),
-              td(a(href(Edit), 'review on GitHub'))
+              td(\review_predicates(Primary, Other)),
+              td(a([ href(Edit), target('_blank'), rel(noopener) ],
+                   'review on GitHub'))
             ])).
+
+%   Show the predicates the example is about.  The other predicates
+%   whose documentation shows the example are folded.
+
+review_predicates(Primary, []) -->
+    !,
+    review_pis(Primary).
+review_predicates(Primary, Other) -->
+    { length(Other, Count) },
+    html(details(class('review-pis'),
+                 [ summary([ \review_pis(Primary),
+                             span(class('review-more'),
+                                  \more_label(Primary, Count))
+                           ]),
+                   div(\review_pis(Other))
+                 ])).
+
+more_label([], Count) -->
+    !,
+    html('~D predicates'-[Count]).
+more_label(_, Count) -->
+    html(' (+~D)'-[Count]).
 
 review_title(File) -->
     { ex_prop(File, title, Title) }, !,
@@ -908,6 +939,22 @@ review_pis([H|T]) -->
         review_pis(T)
     ).
 
+%   The predicates whose documentation shows the example.
+
+appears(File, PI) :-
+    used(File, PI).
+appears(File, PI) :-
+    about(File, PI).
+
+used(File, PI) :-
+    ex_code(File, _, _, XRef),
+    (   PIs = XRef.get(query)
+    ;   PIs = XRef.get(called)
+    ),
+    member(PI, PIs).
+used(File, PI) :-
+    ex_prop(File, reference, PI).
+
 %   The predicates an example is about: named after it or mentioned in
 %   the title.
 
@@ -919,6 +966,27 @@ about(File, Name/Arity) :-
     phrase((string(NameCodes), integer(Arity)), Codes),
     atom_codes(Name, NameCodes),
     documented(Name/Arity).
+about(File, PI) :-                      % <name>-<topic> or <name>_<topic>
+    file_base_name(File, Base),
+    (   sub_atom(Base, B, _, _, '-')
+    ;   sub_atom(Base, B, _, _, '_')
+    ),
+    sub_atom(Base, 0, B, _, Name),
+    used(File, PI),
+    (   PI = Name/_
+    ;   PI = Name//_
+    ),
+    documented(PI).
+
+%   Control constructs appear in almost every example.
+
+control((',')/2).
+control((;)/2).
+control((->)/2).
+control((*->)/2).
+control(('|')/2).
+control((\+)/1).
+control(!/0).
 
 pull_examples(Request) :-
     webhook_authorized(Request),

@@ -67,6 +67,14 @@ example.  Use the scratchpad.
      `concat_atom/3` or other legacy idioms.  Use library predicates
      instead of hand-written loops, `aggregate_all/3` for counting,
      strings for text, dicts where they fit.
+   - Code that shows a mistake or pitfall goes in a ```` ```wrong ````
+     block (rendered with a red border, still checked).  Show the
+     right way in a separate normal block.  Use different predicate
+     names for the wrong and right versions: all program blocks are
+     loaded together.
+   - Lines of programs and queries are at most 64 characters; the
+     checker reports longer ones (`WIDTH`).  Break long queries over
+     several lines, aligned as the toplevel would.
    - Start program blocks that use library predicates with
      `:- use_module(library(...)).`  It documents where the predicate
      comes from (essential for readers and for LLMs).
