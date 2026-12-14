@@ -28,16 +28,36 @@
 */
 
 :- module(fastly,
-          [ purge_location/1            % +Location
+          [ purge_location/1,           % +Location
+            purge_all/0
           ]).
 :- use_module(library(json)).
 :- use_module(library(http/http_open)).
 :- use_module(library(http/http_path)).
+:- use_module(library(settings)).
+:- use_module(library(error)).
 
 :- use_module(parms).
 
 /** <module> Purge pages on our CDN
+
+purge_location/1 purges a single URL and needs no credentials.
+purge_all/0 purges the entire cache of the service and uses the Fastly
+API.  This requires the settings `fastly:service_id` and
+`fastly:api_key` in `data/private/plweb.conf`, e.g.
+
+    setting(fastly:service_id, '<service id>').
+    setting(fastly:api_key, '<API token>').
+
+The API token needs the `purge_all` scope.  The server loads
+`plweb.conf` at startup.  If the settings are not set, e.g., because
+this file is loaded on its own, purge_all/0 loads `plweb.conf`.
 */
+
+:- setting(service_id, atom, '',
+           "Fastly service id of www.swi-prolog.org").
+:- setting(api_key, atom, '',
+           "Fastly API token with purge_all scope").
 
 :- multifile
     http_open:map_method/2.
@@ -67,3 +87,53 @@ purge_location(Location) :-
     ;   print_message(warning, fastly(purge(Reply)))
     ).
 
+%!  purge_all is det.
+%
+%   Purge all content of our Fastly service.  This is needed after
+%   changes that affect many pages, such as the site skin or HTTP
+%   headers.
+%
+%   @error existence_error(setting, Name) if the service id or API key
+%   is not configured.
+
+purge_all :-
+    fastly_setting(service_id, Service),
+    fastly_setting(api_key, Key),
+    format(string(URL), 'https://api.fastly.com/service/~w/purge_all',
+           [Service]),
+    setup_call_cleanup(
+        http_open(URL, In,
+                  [ post(atom('')),
+                    request_header('Fastly-Key'=Key),
+                    request_header('Accept'='application/json'),
+                    status_code(Code)
+                  ]),
+        json_read_dict(In, Reply),
+        close(In)),
+    (   Code == 200,
+        Reply.get(status) == "ok"
+    ->  print_message(informational, fastly(purged_all))
+    ;   print_message(error, fastly(purge_all(Code, Reply))),
+        fail
+    ).
+
+fastly_setting(Name, Value) :-
+    setting(Name, Value0),
+    Value0 \== '',
+    !,
+    Value = Value0.
+fastly_setting(Name, Value) :-
+    load_settings(private('plweb.conf')),
+    setting(Name, Value),
+    (   Value == ''
+    ->  existence_error(setting, fastly:Name)
+    ;   true
+    ).
+
+:- multifile
+    prolog:message//1.
+
+prolog:message(fastly(purged_all)) -->
+    [ 'Fastly: purged all content' ].
+prolog:message(fastly(purge_all(Code, Reply))) -->
+    [ 'Fastly: purge_all failed (status ~w): ~p'-[Code, Reply] ].
