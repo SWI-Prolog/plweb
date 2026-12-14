@@ -144,3 +144,38 @@ example.  Use the scratchpad.
    and why, the attention points for review, and the documentation
    and library bugs found, grouped by source file.  Offer to fix or
    report the bugs.
+
+## Review notes
+
+The reviewer (Jan) asks for changes with notes in the example files:
+HTML comments starting with `review:`, possibly over several lines,
+e.g.
+
+    <!-- review: use a real world data source rather than
+         a toy list -->
+
+When asked to "process the review notes":
+
+1. Find them: `grep -rl -- '<!-- review:' --include='*.md' .` in the
+   examples repository.  /examples/review on the site also lists them.
+2. Rework each example as the note asks, following the rules above,
+   and run `tools/check_examples.pl` on it.
+3. Remove the notes you addressed.  Keep `<!-- unapproved -->`: only
+   the reviewer approves.  If a note is unclear or you disagree, keep
+   it and say why in your summary.
+4. Commit per batch; list the files and notes handled.
+
+## Learning from reviews
+
+When asked to "learn from the reviews":
+
+1. Find the reviewer's changes to examples written by an agent: commits
+   on master that remove `<!-- unapproved -->` or change files that
+   carried it (`git log -p -- '*.md'`, compare with the version from
+   the generating commit).
+2. Classify the changes: wording, length, choice of scenario, idiom,
+   layout, rejected examples (deleted files).
+3. Turn changes that recur, or that the reviewer explains, into rules:
+   in this skill, or in the README style guide when they apply to
+   human authors as well.  Do not turn one-off edits into rules.
+4. Show the proposed rules to the user before committing them.

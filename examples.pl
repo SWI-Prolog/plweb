@@ -85,6 +85,15 @@ line
 The site shows such examples marked, with a link to edit them on GitHub,
 and lists them at /examples/review.  Approving is done by removing this
 line.  The webhook /examples/pull updates the site.
+
+A reviewer can ask for changes with a note, an HTML comment that may
+span several lines:
+
+    <!-- review: use a real world data source
+         rather than a toy list -->
+
+Notes are removed before the example is shown or served as text and
+are listed at /examples/review.
 */
 
 :- multifile
@@ -441,25 +450,91 @@ ex_file_dom(File, DOM) :-
 %!  example_text(+File, -Text:string, -Approved:boolean) is det.
 %
 %   Text is the Markdown of the example File without the line that
-%   marks it as not approved.  Approved is `false` if this line is
-%   present.
+%   marks it as not approved and without review notes.  Approved is
+%   `false` if the marker line is present.
 
 example_text(File, Text, Approved) :-
+    example_source(File, Text0, Approved, _Notes),
+    Text = Text0.
+
+%!  review_notes(+File, -Notes:list(string)) is det.
+%
+%   Notes is a list of review notes in File.  A review note is an HTML
+%   comment that starts with `review:` and may span multiple lines:
+%
+%       <!-- review: use a real world data source rather
+%            than a toy list -->
+
+review_notes(File, Notes) :-
+    example_source(File, _, _, Notes).
+
+example_source(File, Text, Approved, Notes) :-
     example_path(File, Path),
     read_file_to_string(Path, Text0, [encoding(utf8)]),
-    split_string(Text0, "\n", "", Lines0),
+    strip_review_notes(Text0, Text1, Notes),
+    split_string(Text1, "\n", "", Lines0),
     exclude(unapproved_line, Lines0, Lines),
     (   Lines == Lines0
-    ->  Approved = true,
-        Text = Text0
-    ;   Approved = false,
-        atomic_list_concat(Lines, '\n', Text1),
-        atom_string(Text1, Text)
+    ->  Approved = true
+    ;   Approved = false
+    ),
+    (   Lines == Lines0,
+        Notes == []
+    ->  Text = Text0
+    ;   atomic_list_concat(Lines, '\n', Text2),
+        atom_string(Text2, Text)
     ).
 
 unapproved_line(Line) :-
     split_string(Line, "", " \t\r", [Stripped]),
     Stripped == "<!-- unapproved -->".
+
+%!  strip_review_notes(+Text0, -Text, -Notes) is det.
+%
+%   Remove `<!-- review: ... -->` comments from Text0.  If a note is
+%   the only content of its lines, these lines are removed as well.
+
+strip_review_notes(Text0, Text, [Note|Notes]) :-
+    sub_string(Text0, B, 4, _, "<!--"),
+    sub_string(Text0, B, _, 0, Rest),
+    once(sub_string(Rest, E, 3, _, "-->")),
+    EC is E+3,
+    sub_string(Rest, 0, EC, _, Comment),
+    note_text(Comment, Note),
+    !,
+    sub_string(Text0, 0, B, _, Before0),
+    sub_string(Rest, EC, _, 0, After0),
+    drop_note_lines(Before0, Before, After0, After),
+    string_concat(Before, After, Text1),
+    strip_review_notes(Text1, Text, Notes).
+strip_review_notes(Text, Text, []).
+
+note_text(Comment, Note) :-
+    sub_string(Comment, 4, _, 3, Body0),
+    split_string(Body0, "", " \t\r\n", [Body1]),
+    string_concat("review:", Body2, Body1),
+    split_string(Body2, "\n", " \t\r", Lines),
+    atomic_list_concat(Lines, ' ', Note0),
+    split_string(Note0, "", " ", [Note]).
+
+%   If the note is on lines of its own, remove these lines.
+
+drop_note_lines(Before0, Before, After0, After) :-
+    split_string(Before0, "\n", "", BLines),
+    last(BLines, Head),
+    split_string(Head, "", " \t", [""]),
+    string_length(Head, HL),
+    sub_string(Before0, 0, _, HL, Before),
+    (   once(sub_string(After0, NL, 1, _, "\n"))
+    ->  sub_string(After0, 0, NL, _, Tail),
+        NL1 is NL+1,
+        sub_string(After0, NL1, _, 0, After)
+    ;   Tail = After0,
+        After = ""
+    ),
+    split_string(Tail, "", " \t\r", [""]),
+    !.
+drop_note_lines(Before, Before, After, After).
 
 %!  ex_unapproved(?File) is nondet.
 %
@@ -867,6 +942,12 @@ review_intro(Count) -->
                 when the change is pushed to the ',
                a(href(Repo), 'examples repository'), '.'
              ]),
+           p([ 'If an example needs more work, keep the marker and add \c
+                a note such as ', code('<!-- review: use a real data \c
+                source -->'), '.  The note may span several lines.  \c
+                Notes are not shown with the example; they are listed \c
+                below.'
+             ]),
            p('~D examples await review.'-[Count])
          ]).
 
@@ -890,9 +971,12 @@ review_row(File) -->
                     documented(PI)
                   ), All0),
       sort(All0, All),
-      ord_subtract(All, Primary, Other)
+      ord_subtract(All, Primary, Other),
+      review_notes(File, Notes)
     },
-    html(tr([ td([ \review_title(File), br([]), code(File) ]),
+    html(tr([ td([ \review_title(File), br([]), code(File),
+                   \review_notes_html(Notes)
+                 ]),
               td(\review_predicates(Primary, Other)),
               td(a([ href(Edit), target('_blank'), rel(noopener) ],
                    'review on GitHub'))
@@ -919,6 +1003,16 @@ more_label([], Count) -->
     html('~D predicates'-[Count]).
 more_label(_, Count) -->
     html(' (+~D)'-[Count]).
+
+review_notes_html([]) -->
+    !.
+review_notes_html(Notes) -->
+    html(ul(class('review-notes'), \review_note_items(Notes))).
+
+review_note_items([]) --> [].
+review_note_items([H|T]) -->
+    html(li(H)),
+    review_note_items(T).
 
 review_title(File) -->
     { ex_prop(File, title, Title) }, !,
