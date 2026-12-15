@@ -314,7 +314,11 @@ documented(PI) :-
 %!  index_examples(+Backlog) is det.
 %!  reindex_examples is det.
 %
-%   Update the example index.
+%   Update the example index.  index_examples/1 does not look at the
+%   example directories if this was done less than Backlog seconds
+%   ago.  Otherwise it reindexes if one of the directories changed
+%   after the last indexing.  index_examples/0 is called for every
+%   manual page, so it must be cheap if nothing changed.
 %
 %   @tbd We only have to reprocess modified or new examples.
 
@@ -322,12 +326,12 @@ index_examples :-
     index_examples(60).
 
 index_examples(Backlog) :-
-    index_up_to_data(Backlog), !.
+    index_up_to_date(Backlog), !.
 index_examples(Backlog) :-
     with_mutex(index_examples, index_examples2(Backlog)).
 
 index_examples2(Backlog) :-
-    index_up_to_data(Backlog), !.
+    index_up_to_date(Backlog), !.
 index_examples2(_) :-
     transaction(reindex_examples).
 
@@ -343,17 +347,24 @@ do_index_examples :-
     retractall(ex_checked(_)),
     assertz(ex_checked(Now)).
 
-index_up_to_data(Backlog) :-
+%   index_up_to_date(+Backlog) is semidet.
+%
+%   True if the index exists and was checked less than Backlog seconds
+%   ago, or none of the example directories changed since the index
+%   was created.
+
+index_up_to_date(Backlog) :-
     ex_done(Indexed),
-    retract(ex_checked(Last)),
+    ex_checked(Last),
     get_time(Now),
-    asserta(ex_checked(Now)),
-    Now-Last > Backlog,
-    (   ex_directory(Dir),
-        time_file(Dir, Modified),
-        Modified > Indexed
-    ->  !, fail
-    ;   true
+    (   Now-Last < Backlog
+    ->  true
+    ;   \+ ( ex_directory(Dir),
+              time_file(Dir, Modified),
+              Modified > Indexed
+            ),
+        retractall(ex_checked(_)),
+        assertz(ex_checked(Now))
     ).
 
 clean_examples :-
@@ -434,7 +445,9 @@ ex_directory(Path) :-
     (   Path = ExDir
     ;   directory_member(ExDir, Path,
                          [ recursive(true),
-                           file_type(directory)
+                           file_type(directory),
+                           hidden(false),
+                           exclude_directory('.*')
                          ])
     ).
 
@@ -906,7 +919,7 @@ pull_examples :-
         fail
     ;   true
     ),
-    index_examples(1).
+    with_mutex(index_examples, transaction(reindex_examples)).
 
 
 		 /*******************************
