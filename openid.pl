@@ -227,7 +227,7 @@ authenticate(Request, Token, [UUID,Name]) :-
 	    permission_error(access, http_location, Path)
 	).
 authenticate(Request, Token, Fields) :-
-	redirect_master(Request),
+	ignore(redirect_master(Request)),
 	(   http_authenticate(basic(private(passwd)), Request, Fields)
 	->  true
 	;   format(atom(Msg), 'SWI-Prolog ~w authoring', [Token]),
@@ -523,7 +523,10 @@ view_profile(Request) :-
 	    ;	Options = [view(public)]
 	    )
 	),
-	site_user_property(UUID, name(Name)),
+	(   site_user_property(UUID, name(Name))
+	->  true
+	;   http_404([], Request)
+	),
 	reply_html_page(
 	    user(view_profile(UUID)),
 	    title('User ~w'-[Name]),
@@ -1070,13 +1073,16 @@ verify_user(Request0) :-
 	->  Request = Request0
 	;   Request = [search(Data)|Request0]
 	),
-	openid_verify([ ax([ email(_, [required]),
-			     nickname(_),
-			     fullname(_),
-			     firstname(_),
-			     lastname(_)
-			   ])
-		      ], Request).
+	(   openid_verify([ ax([ email(_, [required]),
+				 nickname(_),
+				 fullname(_),
+				 firstname(_),
+				 lastname(_)
+			       ])
+			  ], Request)
+	->  true
+	;   throw(http_reply(bad_request(openid_verification_failed)))
+	).
 
 
 		 /*******************************
