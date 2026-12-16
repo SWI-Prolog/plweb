@@ -53,6 +53,7 @@
 :- use_module(csrf).
 :- use_module(notify).
 :- use_module(object_support).
+:- use_module(wiki, [wiki_renamed_location/2]).
 :- use_module(openid).
 
 :- html_resource(tagit,
@@ -82,6 +83,25 @@
 
 user_tag_count(User, Count) :-
 	aggregate_all(count, tagged(_,_,_,User), Count).
+
+%%	migrate_wiki_tags is det.
+%
+%	Move tags on wiki pages that were renamed from =|.txt|= to
+%	=|.md|= to the renamed page.  Run this once on the master: the
+%	other servers copy tags.db from there.
+
+migrate_wiki_tags :-
+	aggregate_all(count,
+		      ( tagged(Tag, wiki(Old), Time, User),
+			wiki_renamed_location(Old, New),
+			retract_tagged(Tag, wiki(Old), Time, User),
+			(   tagged(Tag, wiki(New), _, _)
+			->  true
+			;   assert_tagged(Tag, wiki(New), Time, User)
+			)
+		      ),
+		      Count),
+	print_message(informational, format('Moved ~D tags', [Count])).
 
 
 :- initialization

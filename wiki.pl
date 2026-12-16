@@ -31,6 +31,7 @@
 	  [ wiki_file_to_dom/2,		% +File, -DOM
 	    wiki_file_codes_to_dom/3,	% +Codes, +File, -DOM
 	    wiki_page_title/2,		% +Location, -Title
+	    wiki_renamed_location/2,	% +OldLocation, -NewLocation
 	    index_wiki_pages/0,		%
 	    update_wiki_page_title/1,	% +Location
 	    wiki_extension/1,		% ?Extension
@@ -361,8 +362,29 @@ to_atom(predref(Name/Arity), Label) :-
 	atomic_list_concat([Name,/,Arity], Label).
 
 prolog:doc_object_link(wiki(Location), _Options) -->
-	{ wiki_page_title(Location, Title) },
+	{ wiki_page_title(Location, Title) }, !,
 	html([ '[wiki] ', Title ]).
+prolog:doc_object_link(wiki(Location), _Options) -->
+	html([ '[wiki] ', Location ]).	% page was deleted
+
+%%	wiki_renamed_location(+Old, -New) is semidet.
+%
+%	True when the wiki page Old, a =|.txt|= file, no longer exists
+%	and the page was renamed to the =|.md|= file New.  All wiki
+%	pages were renamed on 2024-04-30.  Comments and tags still
+%	refer to the old name.
+
+wiki_renamed_location(Old, New) :-
+	file_name_extension(Base, txt, Old),
+	\+ absolute_file_name(document_root(Old), _,
+			      [ access(read),
+				file_errors(fail)
+			      ]),
+	file_name_extension(Base, md, New),
+	absolute_file_name(document_root(New), _,
+			   [ access(read),
+			     file_errors(fail)
+			   ]).
 
 prolog:doc_object_page(wiki(Location), _Options) -->
 	{ http_current_request(Request),

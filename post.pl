@@ -78,6 +78,7 @@
 :- use_module(library(aggregate)).
 
 :- use_module(object_support).
+:- use_module(wiki, [wiki_renamed_location/2]).
 :- use_module(openid).
 :- use_module(notify).
 :- use_module(generics).
@@ -171,6 +172,26 @@ dict_value(Type, Name, Dict, Value) :-
 
 retract_post(Id):-
 	retract_post(Id, _).
+
+%%	migrate_wiki_posts is det.
+%
+%	Move posts about wiki pages that were renamed from =|.txt|= to
+%	=|.md|= to the renamed page.  Run this once on the master: the
+%	other servers copy post.db from there.
+
+migrate_wiki_posts :-
+	aggregate_all(count,
+		      ( post(Id, Post),
+			get_dict(meta, Post, Meta),
+			get_dict(object, Meta, wiki(Old)),
+			wiki_renamed_location(Old, New),
+			put_dict(object, Meta, wiki(New), NewMeta),
+			put_dict(meta, Post, NewMeta, NewPost),
+			retract_post(Id, Post),
+			assert_post(Id, NewPost)
+		      ),
+		      Count),
+	print_message(informational, format('Moved ~D posts', [Count])).
 
 %%	convert_post(+JSON, +Kind, +Id, +Author, +TimeProperty, -Post) is det.
 %
