@@ -125,7 +125,8 @@ git_show(Request) :-
 			       ])
 			]),
 	(   valid_hash(Hash),
-	    valid_git_dir(Dir)
+	    valid_git_dir(Dir),
+	    is_commit(Dir, Hash)
 	->  true
 	;   memberchk(path(Path), Request),
 	    throw(http_reply(not_found(Path)))
@@ -147,6 +148,21 @@ valid_hash(Hash) :-
 	between(4, 64, Len),
 	forall(sub_atom(Hash, _, 1, _, C),
 	       char_type(C, xdigit(_))).
+
+%%	is_commit(+Dir, +Hash) is semidet.
+%
+%	True if Hash is a commit in the repository Dir.  Error output
+%	of git is collected rather than printed, so unknown hashes do
+%	not fill the log.
+
+is_commit(Dir, Hash) :-
+	atom_concat(Hash, '^{commit}', Spec),
+	git_hash(_, [ directory(Dir),
+		      commit(Spec),
+		      status(Status),
+		      error(_)
+		    ]),
+	Status == exit(0).
 
 %%	valid_git_dir(+Dir) is semidet.
 %

@@ -109,6 +109,12 @@ pack_query(Request) :-
         http_log('pack_query_done(failed, ~q).~n', [Peer])
     ).
 
+pack_query(_Request) :-
+    throw(http_reply(bad_request(
+                         error(domain_error(content_type,
+                                            'application/x-prolog'),
+                               _)))).
+
 content_x_prolog(ContentType, 'text/x-prolog') :-
     sub_atom(ContentType, 0, _, _, 'text/x-prolog'),
     !.

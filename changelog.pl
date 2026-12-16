@@ -41,7 +41,10 @@ changelog(Request) :-
 	->  true
 	;   throw(http_reply(bad_request(bad_version)))
 	),
-	defaults(VFrom, VTo, Branch),
+	(   defaults(VFrom, VTo, Branch)
+	->  true
+	;   throw(http_reply(bad_request(bad_branch)))
+	),
 	changelog_dom(VFrom-VTo, DOM),
 	(   memberchk(h1(_, TitleParts), DOM)
 	->  atomic_list_concat(TitleParts, Title)
