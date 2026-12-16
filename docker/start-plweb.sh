@@ -130,3 +130,5 @@ while [ $stat = 129 ]; do
   wait -f $child_pid
   stat=$?
 done
+
+exit $stat
