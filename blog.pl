@@ -68,11 +68,24 @@ blog(Request) :-
     PathInfo \== '/',
     !,
     debug(blog, 'Path info ~p', [PathInfo]),
-    atom_concat(/, File, PathInfo),
-    safe_file_name(File),
-    absolute_file_name(blog(File), Path,
-                       [ access(read)
-                       ]),
+    (   atom_concat(/, File, PathInfo),
+        safe_file_name(File),
+        absolute_file_name(blog(File), Path,
+                           [ access(read),
+                             file_errors(fail)
+                           ])
+    ->  blog_page(Request, Path)
+    ;   http_404([], Request)
+    ).
+blog(_Request) :-
+    blog_index(Blogs),
+    reply_html_page(
+        blog(index),
+        [ title("SWI-Prolog blog")
+        ],
+        \blog_index_page(Blogs)).
+
+blog_page(Request, Path) :-
     wiki_file_to_dom(Path, DOM0),
     extract_title(DOM0, Title, DOM1),
     append(DOM1, [\discourse(Request)], DOM),
@@ -83,13 +96,6 @@ blog(Request) :-
         [ title(TitleString)
         ],
         DOM).
-blog(_Request) :-
-    blog_index(Blogs),
-    reply_html_page(
-        blog(index),
-        [ title("SWI-Prolog blog")
-        ],
-        \blog_index_page(Blogs)).
 
 blog_index_page(Blogs) -->
     html_requires(pldoc_blog),

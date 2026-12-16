@@ -122,10 +122,13 @@ http_cgi_handler(Alias, Request) :-
 	ensure_no_leading_slash(PathInfo, Relative),
 	path_info(Relative, Script, Request1, Request2),
 	Spec =.. [Alias, Script],
-	absolute_file_name(Spec, ScriptFileName,
-			   [ access(execute)
-			   ]),
-	http_run_cgi(ScriptFileName, [], Request2).
+	(   absolute_file_name(Spec, ScriptFileName,
+			       [ access(execute),
+				 file_errors(fail)
+			       ])
+	->  http_run_cgi(ScriptFileName, [], Request2)
+	;   http_404([], Request)
+	).
 
 
 ensure_no_leading_slash(Abs, Rel) :-

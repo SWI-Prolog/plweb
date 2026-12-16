@@ -79,7 +79,7 @@
 :- http_handler(root('favicon.ico'), favicon,
 		[priority(10)]).
 :- http_handler(root('apple-touch-icon.png'), touch_icon, []).
-:- http_handler(root(man), manual_file,
+:- http_handler(root('man/'), manual_file,
 		[prefix, priority(10), spawn(wiki)]).
 :- http_handler(root('.well-known/'),
 		http_reply_from_files('.well-known', []), [prefix]).
@@ -372,17 +372,16 @@ prolog:doc_directory(Dir) :-
 
 manual_file(Request) :-
 	memberchk(path_info(Relative), Request),
-	atom_concat('doc/Manual', Relative, Man),
-	(   file_name_extension(_, html, Man)
-	->  absolute_file_name(swi(Man),
-			       ManFile,
-			       [ access(read),
-				 file_errors(fail)
-			       ]), !,
-	    reply_html_page(title('SWI-Prolog manual'),
+	atom_concat('doc/Manual/', Relative, Man),
+	absolute_file_name(swi(Man),
+			   ManFile,
+			   [ access(read),
+			     file_errors(fail)
+			   ]), !,
+	(   file_name_extension(_, html, ManFile)
+	->  reply_html_page(title('SWI-Prolog manual'),
 			    \man_page(section(_,_,_,ManFile), []))
-	;   !,
-	    http_reply_file(swi(Man), [], Request)
+	;   http_reply_file(ManFile, [], Request)
 	).
 manual_file(Request) :-
 	memberchk(path(Path), Request),

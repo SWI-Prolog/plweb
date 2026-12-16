@@ -67,19 +67,10 @@ news_process(Request) :-			% list specific article
 	memberchk(method(get), Request),
 	request_to_id(Request, news, Post),
 	Post \== '', !,
-	post(Post, title, Title1),
-	post(Post, kind, Kind),
-	(   post(Post, object, Object)
-	->  true
-	;   Object = null
-	),
-	atomic_list_concat(['News',Title1], ' -- ', Title2),
-	reply_html_page(
-	    news(Post),
-	    title(Title2),
-	    [ \post(Post, []),
-	      \news_backlink(Kind, Object)
-	    ]).
+	(   post(Post, title, Title1)
+	->  news_page(Post, Title1)
+	;   http_404([], Request)
+	).
 news_process(Request) :-			% list fresh news
 	memberchk(method(get), Request), !,
 	find_posts(news, fresh, Ids),
@@ -97,6 +88,20 @@ news_process(Request) :-			% list fresh news
 	    ]).
 news_process(Request) :-			% handle editing news
 	post_process(Request, news).
+
+news_page(Post, Title1) :-
+	post(Post, kind, Kind),
+	(   post(Post, object, Object)
+	->  true
+	;   Object = null
+	),
+	atomic_list_concat(['News',Title1], ' -- ', Title2),
+	reply_html_page(
+	    news(Post),
+	    title(Title2),
+	    [ \post(Post, []),
+	      \news_backlink(Kind, Object)
+	    ]).
 
 news_archive_link(Kind, Ids) -->
 	{ find_posts(Kind, all, All),
