@@ -63,6 +63,8 @@ example.  Use the scratchpad.
      site marks such examples as not yet reviewed; Jan removes the line
      when approving the example.  Never remove it yourself.
    - Prefer a small realistic task over a toy.  Use generic names.
+   - Name a relation after its arguments, in their order:
+     `aged_names(Age, Names)`, not `names_aged(Age, Names)`.
    - Use modern, idiomatic SWI-Prolog: no `assert/1`, `not/1`,
      `concat_atom/3` or other legacy idioms.  Use library predicates
      instead of hand-written loops, `aggregate_all/3` for counting,
