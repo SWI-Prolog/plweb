@@ -40,6 +40,7 @@
 :- use_module(library(filesex)).
 :- use_module(library(dcg/high_order)).
 :- use_module(library(http/html_head)).
+:- use_module(library(aggregate)).
 :- use_module(library(apply)).
 :- use_module(library(lists)).
 :- use_module(library(occurs)).
@@ -386,7 +387,26 @@ index_example(File) :-
         assertz(ex_prop(File, Prop, Value)),
         fail
     ;   true
-    ).
+    ),
+    ex_label(File, Label),
+    assertz(ex_prop(File, label, Label)).
+
+%   ex_label(+File, -Label:atom) is det.
+%
+%   Label is the title of the example as plain text, used for
+%   autocompletion and the list of examples.
+
+ex_label(File, Label) :-
+    ex_prop(File, title, Title),
+    catch(title_text(Title, Text), _, fail),
+    !,
+    split_string(Text, "", " \t\n", [Stripped]),
+    atom_string(Label, Stripped).
+ex_label(File, Label) :-
+    file_title(File, Title),
+    !,
+    atom_string(Label, Title).
+ex_label(File, File).
 
 index_code(File, DOM) :-
     (   call_nth(( dom_code(DOM, Code, _Attrs),
@@ -928,6 +948,161 @@ pull_examples :-
 
 :- http_handler(root(examples/pull), pull_examples, []).
 :- http_handler(root(examples/review), review_examples, []).
+:- http_handler(root(examples), http_redirect(moved, root('examples/')),
+                []).
+:- http_handler(root('examples/'), example_page, [prefix]).
+
+%!  example_page(+Request)
+%
+%   /examples/ lists all examples.  /examples/File shows the example
+%   File, where File is the path of the example in the examples
+%   repository without the `.md` extension, e.g., `library/sum3`.
+
+example_page(Request) :-
+    memberchk(path_info(PathInfo), Request),
+    PathInfo \== '',
+    PathInfo \== '/',
+    !,
+    (   (   atom_concat(/, File0, PathInfo)
+        ->  true
+        ;   File0 = PathInfo
+        ),
+        (   file_name_extension(File, md, File0)
+        ->  true
+        ;   File = File0
+        ),
+        index_examples,
+        ex_prop(File, label, _)
+    ->  show_example(File)
+    ;   http_404([], Request)
+    ).
+example_page(_Request) :-
+    index_examples,
+    findall(File-Label, ex_prop(File, label, Label), Pairs0),
+    sort(Pairs0, Pairs),
+    length(Pairs, Count),
+    aggregate_all(count, ex_prop(_, approved, false), Unapproved),
+    reply_html_page(
+        pldoc(default),
+        title('SWI-Prolog examples'),
+        [ \html_requires(css('examples.css')),
+          h1(class(wiki), 'SWI-Prolog examples'),
+          \ex_index_intro(Count, Unapproved),
+          \ex_index(Pairs)
+        ]).
+
+ex_index_intro(Count, Unapproved) -->
+    { setting(github, Repo),
+      http_link_to_id(review_examples, [], Review)
+    },
+    html([ p([ 'The manual shows these ~D examples with the predicates \c
+                they use.  Their queries are run by an automatic check \c
+                and produce the answers shown.  ~D examples, marked '-
+               [Count, Unapproved],
+               span(class('ex-unapproved'), unreviewed),
+               ', are not yet ', a(href(Review), 'reviewed'),
+               ' by a human.  New examples are welcome as pull requests \c
+                on the ', a(href(Repo), 'examples repository'), '.'
+             ])
+         ]).
+
+ex_index(Pairs) -->
+    { map_list_to_pairs(ex_section, Pairs, Keyed),
+      keysort(Keyed, Sorted),
+      group_pairs_by_key(Sorted, Sections)
+    },
+    sequence(ex_index_section, Sections).
+
+ex_index_section(Section-Pairs) -->
+    { ex_section_title(Section, Title) },
+    html([ h2(class(wiki), Title),
+           ul(class('ex-index'), \sequence(ex_index_item, Pairs))
+         ]).
+
+ex_index_item(File-Label) -->
+    { ex_href(File, HREF) },
+    html(li([ a(href(HREF), Label),
+              \ex_index_mark(File)
+            ])).
+
+ex_index_mark(File) -->
+    { ex_prop(File, approved, false) },
+    !,
+    html(span(class('ex-unapproved'), unreviewed)).
+ex_index_mark(_) -->
+    [].
+
+%   ex_section(+File-Label, -Section)
+%
+%   Section is the directory of File: the first path segment, or the
+%   first two for packages/Package.
+
+ex_section(File-_, Section) :-
+    atomic_list_concat(Segments, /, File),
+    (   Segments = [packages, Pkg, _|_]
+    ->  atomic_list_concat([packages, Pkg], /, Section)
+    ;   Segments = [Dir, _|_]
+    ->  Section = Dir
+    ;   Section = ''
+    ).
+
+ex_section_title(core,    'Built-in predicates') :- !.
+ex_section_title(library, 'Library') :- !.
+ex_section_title(usage,   'Combining predicates') :- !.
+ex_section_title(Section, Title) :-
+    atom_concat('packages/', Pkg, Section),
+    !,
+    format(string(Title), 'Package ~w', [Pkg]).
+ex_section_title('',      'Other') :- !.
+ex_section_title(Section, Section).
+
+%!  ex_href(+File, -HREF) is det.
+%
+%   HREF is the location of the page that shows example File.
+
+ex_href(File, HREF) :-
+    http_link_to_id(example_page, path_postfix(File), HREF).
+
+%   show_example(+File)
+%
+%   Show a single example, with the predicates it is about and a link
+%   to review or edit it.
+
+show_example(File) :-
+    ex_prop(File, label, Label),
+    ex_file_dom(File, DOM0),
+    extract_title(DOM0, _, DOM),
+    (   ex_prop(File, title, Title)     % without links
+    ->  true
+    ;   Title = Label
+    ),
+    http_link_to_id(example_page, path_postfix(''), Index),
+    reply_html_page(
+        pldoc(default),
+        title(Label),
+        [ \html_requires(pldoc),
+          \html_requires(pldoc_examples),
+          \html_requires(css('examples.css')),
+          div(class('ex-page'),
+              [ div(class('ex-nav'),
+                    [ a(href(Index), 'All examples'), ' ',
+                      \ex_review(File)
+                    ]),
+                h1(class(wiki), Title),
+                \ex_page_predicates(File),
+                div(class('ex-content'), DOM)
+              ])
+        ]).
+
+ex_page_predicates(File) -->
+    { findall(PI, about(File, PI), PIs0),
+      sort(PIs0, PIs),
+      PIs \== []
+    },
+    !,
+    html(p(class('ex-about'), ['Example for ', \review_pis(PIs)])).
+ex_page_predicates(_) -->
+    [].
 
 %!  review_examples(+Request)
 %
@@ -1028,8 +1203,9 @@ review_note_items([H|T]) -->
     review_note_items(T).
 
 review_title(File) -->
-    { ex_prop(File, title, Title) }, !,
-    html(b(Title)).
+    { ex_prop(File, label, Label) }, !,
+    { ex_href(File, HREF) },
+    html(b(a(href(HREF), Label))).
 review_title(_) -->
     [].
 
@@ -1098,3 +1274,36 @@ control(!/0).
 pull_examples(Request) :-
     webhook_authorized(Request),
     call_showing_messages(pull_examples, []).
+
+
+		 /*******************************
+		 *         AUTOCOMPLETE		*
+		 *******************************/
+
+:- multifile
+    prolog:ac_object/3,
+    prolog:doc_object_href/2,
+    prolog:doc_object_label_class/3,
+    prolog:ac_object_attributes/2.
+
+%   Complete on the titles of the examples.  The titles are taken from
+%   the example index, so they are updated with it (e.g., by the
+%   webhook /examples/pull).  `name` matches the start of the title,
+%   `token` any part of it.
+
+prolog:ac_object(name, Term, Label-example(File)) :-
+    index_examples,
+    ex_prop(File, label, Label),
+    sub_atom_icasechk(Label, 0, Term).
+prolog:ac_object(token, Term, Label-example(File)) :-
+    index_examples,
+    ex_prop(File, label, Label),
+    sub_atom_icasechk(Label, _, Term).
+
+prolog:doc_object_href(example(File), HREF) :-
+    ex_href(File, HREF).
+
+prolog:doc_object_label_class(example(File), Label, example) :-
+    ex_prop(File, label, Label).
+
+prolog:ac_object_attributes(example(_), [tag=example]).
