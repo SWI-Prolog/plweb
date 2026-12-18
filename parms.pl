@@ -114,7 +114,8 @@ user:url_path(sparql,	 'https://www.w3.org/TR/sparql11-query/').
 :- html_resource(plweb,
 		 [ virtual(true),
 		   requires([ pldoc_css,
-			      css('plweb.css')
+			      css('plweb.css'),
+			      js('copy-code.js')
 			    ])
 		 ]).
 :- if(\+html_current_resource(jquery)).
