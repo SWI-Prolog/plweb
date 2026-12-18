@@ -122,7 +122,7 @@ examples(Objs, _Options) -->
     html_requires(css('examples.css')),
     html(div(class('ex-list'),
              [ h4('Examples')
-             | \ex_list(Grouped)
+             | \ex_list(Grouped, Objs)
              ])).
 examples(_,_) -->
     [].
@@ -141,17 +141,17 @@ example_files(Objs, Grouped) :-
     sort(1, >=, Scored, Sorted),
     pairs_values(Sorted, Grouped).
 
-ex_list([One]) -->
+ex_list([One], Objs) -->
     { One = _File-How,
       memberchk(file, How)
     },
     !,
-    ex_html(['ex-current'], One).
-ex_list(ExList) -->
+    ex_html(Objs, ['ex-current'], One).
+ex_list(ExList, Objs) -->
     !,
-    sequence(ex_html([]), ExList).
+    sequence(ex_html(Objs, []), ExList).
 
-ex_html(More, File-How) -->
+ex_html(Objs, More, File-How) -->
     { best_flag(How, Flag),
       (   Flag == file
       ->  Classes = ['ex-current'|More]
@@ -166,7 +166,7 @@ ex_html(More, File-How) -->
                      \ex_authors(File)
                    ]),
                div(class('ex-content'),
-                   \ex_content(File))
+                   \ex_content(File, Objs))
              ])).
 
 ex_title(File, _) -->
@@ -224,8 +224,15 @@ ex_flag(Flag) -->
                 title(Title)
               ], '')).
 
-ex_content(File) -->
-    { ex_file_dom(File, DOM) },
+%!  ex_content(+File, +Objs)//
+%
+%   Emit the example File, shown in the documentation of Objs.  Calls
+%   to and references to the predicates of Objs are highlighted.
+
+ex_content(File, Objs) -->
+    { ex_file_dom(File, DOM0),
+      highlight_dom(Objs, DOM0, DOM)
+    },
     html(DOM).
 
 %!  example(+PI, -File, -RefType) is nondet.
@@ -675,6 +682,244 @@ read_terms(In, Terms) :-
         skip(In, 0'\n),
         read_terms(In, Terms)
     ).
+
+		 /*******************************
+		 *         HIGHLIGHTING		*
+		 *******************************/
+
+%!  highlight_dom(+Objs, +DOM0, -DOM) is det.
+%
+%   Highlight the references to the predicates of Objs in the text of
+%   an example and their calls in the code blocks, wrapping both in a
+%   `span` of class `ex-self`.
+
+highlight_dom(Objs, DOM0, DOM) :-
+    convlist(highlight_pi, Objs, PIs0),
+    sort(PIs0, PIs),
+    PIs \== [],
+    !,
+    highlight(PIs, DOM0, DOM).
+highlight_dom(_, DOM, DOM).
+
+%   highlight_pi(+Obj, -PI) is semidet.
+%
+%   PI is the Name/Arity of the predicate Obj.
+
+highlight_pi(_:Obj, PI) :-
+    !,
+    highlight_pi(Obj, PI).
+highlight_pi(Name/Arity, Name/Arity) :-
+    atom(Name),
+    integer(Arity).
+highlight_pi(Name//DCGArity, Name/Arity) :-
+    atom(Name),
+    integer(DCGArity),
+    Arity is DCGArity+2.
+
+highlight(PIs, \predref(PI), span(class('ex-self'), \predref(PI))) :-
+    highlight_pi(PI, PI2),
+    memberchk(PI2, PIs),
+    !.
+highlight(PIs, pre(Attrs, Code), pre(Attrs, Parts)) :-
+    !,
+    (   code_highlights(Code, PIs, Parts)
+    ->  true
+    ;   Parts = Code
+    ).
+highlight(PIs, List0, List) :-
+    is_list(List0),
+    !,
+    maplist(highlight(PIs), List0, List).
+highlight(PIs, T0, T) :-
+    compound(T0),
+    !,
+    compound_name_arguments(T0, Name, Args0),
+    maplist(highlight(PIs), Args0, Args),
+    compound_name_arguments(T, Name, Args).
+highlight(_, T, T).
+
+%!  code_highlights(+Code, +PIs, -Parts) is semidet.
+%
+%   Parts is Code split into strings and highlighted names of calls to
+%   PIs.  Fails if Code has no such calls.
+
+code_highlights(Code, PIs, Parts) :-
+    text_to_string(Code, String),
+    findall(F-T, code_call(String, PIs, F, T), Ranges0),
+    sort(Ranges0, Ranges),
+    Ranges \== [],
+    split_ranges(Ranges, 0, String, Parts).
+
+code_call(String, PIs, F, T) :-
+    setup_call_cleanup(
+        open_string(String, In),
+        read_terms_pos(In, Terms),
+        close(In)),
+    member(Term-Pos, Terms),
+    clause_body(Term, Pos, Body, BodyPos, Type),
+    body_call(Type, Body, BodyPos, PIs, F, T).
+
+read_terms_pos(In, Terms) :-
+    stream_property(In, position(Pos0)),
+    catch(read_term(In, Term, [subterm_positions(Pos)]), E, true),
+    (   Term == end_of_file
+    ->  Terms = []
+    ;   var(E)
+    ->  Terms = [Term-Pos|More],
+        read_terms_pos(In, More)
+    ;   set_stream_position(In, Pos0),
+        skip(In, 0'\n),
+        read_terms_pos(In, Terms)
+    ).
+
+clause_body(Term, _, _, _, _) :-
+    var(Term),
+    !,
+    fail.
+clause_body((_:-B), term_position(_,_,_,_,[_,P]), B, P, goal).
+clause_body((:-B),  term_position(_,_,_,_,[P]),   B, P, goal).
+clause_body((?-B),  term_position(_,_,_,_,[P]),   B, P, goal).
+clause_body((_-->B), term_position(_,_,_,_,[_,P]), B, P, dcg).
+
+body_call(goal, B, P, PIs, F, T) :-
+    goal_call(B, P, PIs, F, T).
+body_call(dcg, B, P, PIs, F, T) :-
+    dcg_call(B, P, PIs, F, T).
+
+%   goal_call(+Goal, +Pos, +PIs, -From, -To) is nondet.
+%
+%   From-To is the position of the name of a call to one of PIs in
+%   Goal, called as a goal.
+
+goal_call(G, parentheses_term_position(_,_,P), PIs, F, T) :-
+    !,
+    goal_call(G, P, PIs, F, T).
+goal_call(G, _, _, _, _) :-
+    \+ callable(G),
+    !,
+    fail.
+goal_call(_:G, term_position(_,_,_,_,[_,P]), PIs, F, T) :-
+    !,
+    goal_call(G, P, PIs, F, T).
+goal_call(_^G, term_position(_,_,_,_,[_,P]), PIs, F, T) :-
+    !,                                  % e.g., aggregate_all(count, X^G, C)
+    goal_call(G, P, PIs, F, T).
+goal_call(G, P, PIs, F, T) :-
+    callee_pos(G, P, 0, PIs, F, T).
+goal_call(G, term_position(_,_,_,_,ArgsPos), PIs, F, T) :-
+    compound(G),
+    meta_head(G, Meta),
+    compound_name_arguments(G, _, Args),
+    compound_name_arguments(Meta, _, Specs),
+    nth1(I, Specs, Spec),
+    nth1(I, Args, Arg),
+    nth1(I, ArgsPos, ArgPos),
+    meta_arg_call(Spec, Arg, ArgPos, PIs, F, T).
+
+meta_arg_call(0, A, P, PIs, F, T) :-
+    !,
+    goal_call(A, P, PIs, F, T).
+meta_arg_call(^, A, P, PIs, F, T) :-
+    !,
+    strip_existential_pos(A, P, G, GP),
+    goal_call(G, GP, PIs, F, T).
+meta_arg_call(//, A, P, PIs, F, T) :-
+    !,
+    dcg_call(A, P, PIs, F, T).
+meta_arg_call(N, A, P, PIs, F, T) :-
+    integer(N),
+    N > 0,
+    closure_call(A, P, N, PIs, F, T).
+
+strip_existential_pos(G0, P0, G, P) :-
+    nonvar(G0),
+    G0 = _^G1,
+    P0 = term_position(_,_,_,_,[_,P1]),
+    !,
+    strip_existential_pos(G1, P1, G, P).
+strip_existential_pos(G0, parentheses_term_position(_,_,P0), G, P) :-
+    !,
+    strip_existential_pos(G0, P0, G, P).
+strip_existential_pos(G, P, G, P).
+
+closure_call(C, parentheses_term_position(_,_,P), N, PIs, F, T) :-
+    !,
+    closure_call(C, P, N, PIs, F, T).
+closure_call(C, _, _, _, _, _) :-
+    var(C),
+    !,
+    fail.
+closure_call(_/L, term_position(_,_,_,_,[_,P]), N, PIs, F, T) :-
+    nonvar(L),
+    L = (_>>_),
+    !,
+    closure_call(L, P, N, PIs, F, T).
+closure_call(_>>B, term_position(_,_,FF,FT,[_,P]), _, PIs, F, T) :-
+    !,
+    (   memberchk((>>)/_, PIs),         % yall lambda
+        F = FF,
+        T = FT
+    ;   goal_call(B, P, PIs, F, T)
+    ).
+closure_call(C, P, N, PIs, F, T) :-
+    callee_pos(C, P, N, PIs, F, T).
+
+dcg_call(B, parentheses_term_position(_,_,P), PIs, F, T) :-
+    !,
+    dcg_call(B, P, PIs, F, T).
+dcg_call(B, _, _, _, _) :-
+    \+ callable(B),
+    !,
+    fail.
+dcg_call(B, term_position(_,_,_,_,ArgsPos), PIs, F, T) :-
+    dcg_control(B, Called),
+    !,
+    nth1(I, Called, G),
+    nth1(I, ArgsPos, P),
+    dcg_call(G, P, PIs, F, T).
+dcg_call({}(G), brace_term_position(_,_,P), PIs, F, T) :-
+    !,
+    goal_call(G, P, PIs, F, T).
+dcg_call(B, _, _, _, _) :-
+    is_list(B),
+    !,
+    fail.
+dcg_call(B, P, PIs, F, T) :-
+    callee_pos(B, P, 2, PIs, F, T).
+
+%   callee_pos(+Callee, +Pos, +Extra, +PIs, -From, -To) is semidet.
+%
+%   True when Callee, called with Extra additional arguments, is one
+%   of PIs and From-To is the position of its name.
+
+callee_pos(C, P, Extra, PIs, F, T) :-
+    (   atom(C)
+    ->  Name = C, Arity0 = 0,
+        P = F-T
+    ;   compound(C)
+    ->  compound_name_arity(C, Name, Arity0),
+        P = term_position(_,_,F,T,_)
+    ),
+    Arity is Arity0+Extra,
+    memberchk(Name/Arity, PIs).
+
+split_ranges([], Here, String, Parts) :-
+    sub_string(String, Here, _, 0, Rest),
+    (   Rest == ""
+    ->  Parts = []
+    ;   Parts = [Rest]
+    ).
+split_ranges([F-T|Ranges], Here, String, Parts) :-
+    Skip is F-Here,
+    Len is T-F,
+    sub_string(String, Here, Skip, _, Before),
+    sub_string(String, F, Len, _, Name),
+    (   Before == ""
+    ->  Parts = [span(class('ex-self'), Name)|More]
+    ;   Parts = [Before, span(class('ex-self'), Name)|More]
+    ),
+    split_ranges(Ranges, T, String, More).
+
 
 		 /*******************************
 		 *	        XREF		*
