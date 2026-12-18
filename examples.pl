@@ -983,7 +983,7 @@ example_page(_Request) :-
     length(Pairs, Count),
     aggregate_all(count, ex_prop(_, approved, false), Unapproved),
     reply_html_page(
-        pldoc(default),
+        examples('SWI-Prolog examples'),
         title('SWI-Prolog examples'),
         [ \html_requires(css('examples.css')),
           h1(class(wiki), 'SWI-Prolog examples'),
@@ -1078,7 +1078,7 @@ show_example(File) :-
     ),
     http_link_to_id(example_page, path_postfix(''), Index),
     reply_html_page(
-        pldoc(default),
+        examples('SWI-Prolog examples'),
         title(Label),
         [ \html_requires(pldoc),
           \html_requires(pldoc_examples),
@@ -1113,7 +1113,7 @@ review_examples(_Request) :-
     sort(Files0, Files),
     length(Files, Count),
     reply_html_page(
-        pldoc(default),
+        examples('SWI-Prolog examples'),
         title('Examples awaiting review'),
         [ h1('Examples awaiting review'),
           \review_intro(Count),

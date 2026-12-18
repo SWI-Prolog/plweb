@@ -141,6 +141,7 @@ page_style(pldoc(search(For)),     [for(For)]) :- !.
 page_style(pldoc(_),		   []).
 page_style(pack(_Type, _Title),	   []).
 page_style(git(_),		   []).
+page_style(examples(_Title),	   []).
 
 %%	outer_container(+Content, +Options)//
 %
@@ -389,6 +390,8 @@ page_title(download(_Dir, Title)) -->
 	html(Title).
 page_title(dir_index(_Dir, Title)) -->
 	html(Title).
+page_title(examples(Title)) -->
+	html(Title).
 page_title(Term) -->
 	html('Title for ~q'-[Term]).
 
@@ -506,6 +509,7 @@ menu(Style,
        'Documentation' =
        [ 'Manual'              = '/pldoc/refman/',
 	 'Packages'	       = '/pldoc/package/',
+	 'Examples'	       = '/examples/',
 	 'FAQ'                 = '/FAQ/',
 	 'Command line'        = '/pldoc/man?section=cmdline',
 	 'PlDoc'               = '/pldoc/package/pldoc.html',
