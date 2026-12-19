@@ -460,10 +460,11 @@ ex_file(File) :-
     \+ not_an_example(FileEx),
     file_name_extension(File, md, FileEx).
 
-%   The repository README and the documentation of its tools are not
-%   examples.
+%   The repository README, its list of wanted examples and the
+%   documentation of its tools are not examples.
 
 not_an_example('README.md').
+not_an_example('TODO.md').
 not_an_example(File) :-
     sub_atom(File, 0, _, _, 'tools/').
 
