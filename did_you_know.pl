@@ -187,7 +187,7 @@ term_expansion(dyk(Saying), dyk(Id, Saying)) :-
 dyk(['SWI-Prolog is ', Years, ' years old']) :-
 	get_time(Now),
 	Years is floor((Now-536454000)/(365*24*3600)).
-dyk(['the ', b('Profiler'), ' can speed up your code']-section('profiling-predicates')).
+dyk(['the ', b('Profiler'), ' can speed up your code']-section(profile)).
 dyk('You can hot-swap code'-library(hotfix)).
 dyk('M-/ does autocomplete in pceEmacs').
 dyk('C-c C-c CamelCasesWords in pceEmacs').
@@ -203,15 +203,15 @@ dyk('SWI-Prolog can work with many archive files'-package('archive')).
 dyk('This website is written entirely in SWI-Prolog'-package('http')).
 dyk(['about the full featured ', b('web framework')]-package('http')).
 dyk(['SWI-Prolog can act as an ', b('http client')]-section('http-clients')).
-dyk('SWI-Prolog supports PDT, the Prolog Development Tools'-package('pdt')).
+dyk('SWI-Prolog supports PDT, the Prolog Development Tools').
 dyk('You can get Javadoc style documentation automatically'-package('pldoc')).
 dyk(['SWI-Prolog has a ', b('unit test framework')]-package('plunit')).
 dyk(['SWI-Prolog has a ', b('Natural Language Processing (NLP)'), ' library']-package('nlp')).
 dyk(['SWI-Prolog supports ', b('Google Protocol Buffers')]-package('protobufs')).
-dyk('SWI-Prolog talks to R'-package('R')).
+dyk('SWI-Prolog talks to R'-pack(real)).
 dyk(['SWI-Prolog has ', b('powerful Semantic Web tools')]-package('semweb')).
 dyk(['SWI-Prolog can ', b('parse HTML/SGML/XML')]-package('sgml')).
-dyk(['SWI-Prolog has extensive ', b('GIS Support')]-package('space')).
+dyk(['SWI-Prolog has extensive ', b('GIS Support')]).
 dyk(['SWI-Prolog has support for ', b('large, static tables')]-package('table')).
 dyk(['SWI-Prolog supports ', b('TIPC')]-package('tipc')).
 dyk(['You can read/write ', b('.zip'), ' files']-package('zlib')).
@@ -238,10 +238,10 @@ dyk('SWI-Prolog has lots of useful Packages'-'/pack/list').
 dyk(['SWI-Prolog can ', b('track open source licenses')]-section(softlicense)).
 dyk(['SWI-Prolog has a pack to access ', b('Pubmed Data')]-pack(pubmed)).
 dyk(['SWI-Prolog has ', b('Multi-Thread support')]-section(threads)).
-dyk(['SWI-Prolog provides ', b('general DCG primitives')]-'/pldoc/doc/swi/library/dcg/basics.pl').
+dyk(['SWI-Prolog provides ', b('general DCG primitives')]-library('dcg/basics')).
 dyk('SWI-Prolog can handle Unix signals'-section(signal)).
 dyk('SWI-Prolog can lazily parse a file'-section(pureinput)).
-dyk('You can add menus to the swipl-win.exe console in windows'-section(plwin)).
+dyk('You can add menus to the swipl-win console'-section('epilog-api')).
 dyk(['SWI-Prolog has a ', b('Profiler')]-section(profile)).
 dyk('SWI-Prolog supports DDE on Windows'-section('DDE')).
 dyk(['You can create ', b('stand alone exe files'), ' from SWI-Prolog code']-section(runtime)).
@@ -267,7 +267,7 @@ dyk('you can turn terms into graphviz (.dot) files'-pack(gvterm)).
 dyk('about nifty JoCaml style multithreading'-pack(jolog)).
 dyk('the first Prolog interpreter was in Algol-W by Philippe Roussel (1972)').
 dyk('julian pack offers match based dates'-pack(julian)).
-dyk('you can parse markdown').
+dyk('you can parse markdown'-pack(markdown)).
 dyk('don\'t use format/2 to print debug messages'-section(debug)).
 dyk('don\'t use format/2 to print errors'-object(print_message/2)).
 dyk('there\'s a simplex library'-section(simplex)).
@@ -280,7 +280,7 @@ dyk('there is a Docker image SWISH'-'/Docker.html').
 dyk('SWI-Prolog runs on Android Termux'-'/build/Termux.html').
 dyk('SWI-Prolog can be compiled to WASM to run in your browser'-'https://wasm.swi-prolog.org/wasm/shell').
 dyk('SWI-Prolog for WASM is an npm package'-'https://www.npmjs.com/package/swipl-wasm').
-dyk(['Janus provides a rich and fast bi-directional interface to ', b('Python')]-package(swipy)).
+dyk(['Janus provides a rich and fast bi-directional interface to ', b('Python')]-package(janus)).
 dyk(['Janus-swi lets you embed SWI-Prolog in ', b('Python')]-'https://pypi.org/project/janus-swi/').
 dyk('Sweep provides a rich Prolog mode for GNU-Emacs'-'https://eshelyaron.com/sweep.html').
 dyk('SWI-Prolog supports the full Unicode character set \U0001F600'-section(widechars)).
@@ -294,6 +294,92 @@ dyk(['SWI-Prolog tables can be ', i('shared'), ' between threads']-section('tabl
 dyk(['s(CASP) implements top-down answer set programming (ASP)']-pack('scasp')).
 dyk(['s(CASP) add explanations to ASP']-pack('scasp')).
 dyk(['s(CASP) implements ASP ', i('without grounding')]-pack('scasp')).
+% below here added 2026-12-19: versions 9.3.17 ... 11.1.2
+% Core
+dyk(['SWI-Prolog has ', b('generational'), ' garbage collection']-
+    '/pldoc/man?section=flags#flag:gc_generational').
+dyk('Predicates created at runtime can be garbage collected'-
+    '/pldoc/man?section=flags#flag:gc_code').
+dyk('abolish_module/1 resets a module to an empty one'-object(abolish_module/1)).
+dyk('Small predicates select clauses using a decision tree'-
+    '/pldoc/man?section=flags#flag:head_selection').
+dyk('jiti_list/1 shows the clause indexes of a predicate'-object(jiti_list/1)).
+dyk('mode/1 declarations guide the clause indexing'-object((mode)/1)).
+dyk('foldall/4 folds over all solutions of a goal'-object(foldall/4)).
+dyk('term_minimal/2 gives a cyclic term its smallest form'-object(term_minimal/2)).
+dyk('partial_compare/3 tells whether an order can still change'-
+    object(partial_compare/3)).
+dyk('push_prolog_flag/2 changes a flag temporarily'-object(push_prolog_flag/2)).
+dyk('random_term/2 generates random terms for testing'-object(random_term/2)).
+dyk('write_term/2 can truncate long text using max_text'-object(write_term/2)).
+dyk(['#{name:"Bob"} is an ', b('anonymous dict')]-section(bidicts)).
+dyk('Variables can be written as ?x'-'/pldoc/man?section=flags#flag:var_prefix').
+dyk('X² and X₁ are valid variable names'-section(unicodesyntax)).
+dyk('The libraries load fast from precompiled .qlf files'-section(qlf)).
+dyk(['SWI-Prolog has ', b(apps), ', e.g., swipl pack list']-section('swipl-app')).
+dyk(['Packs can add ', b(commands), ' to the toplevel']-section('pack-install')).
+% Tabling
+dyk(['auto_table/0 ', b('decides what to table'), ' for you']-object(auto_table/0)).
+dyk('Tables can follow updates made by other threads'-
+    section('tabling-incremental-threads')).
+dyk('table_statistics/0 tells how your tables use memory'-
+    object(table_statistics/0)).
+% Development tools
+dyk('The profiler can measure exact time and memory use'-object(profile/2)).
+dyk('tdebug(http) debugs all HTTP worker threads'-object(tdebug/1)).
+dyk('!! and !<num> repeat commands from the history'-section(history)).
+dyk('Ctrl-Y in the console pastes text as a quoted atom').
+dyk(['The ', b('swipl-win'), ' console runs on Windows, MacOS and Linux']-
+    section('epilog-api')).
+dyk('Ctrl-click a goal in the debugger to edit its source').
+dyk('Messages link to the source in most terminals').
+dyk('You can drop .pl files on the console to load them').
+dyk('C-x 2 and C-x 3 split the editor and console windows').
+dyk('C-x 8 RET inserts any Unicode symbol in PceEmacs').
+dyk('PceEmacs speaks LSP to clangd to edit C and C++').
+dyk('Tools/View memory shows where Prolog uses its memory').
+dyk(['Try ', code('set_prolog_flag(theme, dark)')]-section(theme)).
+dyk('The GUI follows the light or dark mode of your desktop'-section(theme)).
+dyk('xpce runs natively on Windows, MacOS and Wayland').
+dyk('xpce plays sound and video and reads gamepads').
+dyk('xpce comes with the games Asteroids and Pong').
+dyk('xpce can save any window as PDF or SVG').
+% Unicode
+dyk('unicode_name/2 finds characters by their name'-object(unicode_name/2)).
+dyk('list_confusable_identifiers/0 finds look-alike names'-
+    object(list_confusable_identifiers/0)).
+dyk('atom_graphemes/2 splits text into visible characters'-
+    object(atom_graphemes/2)).
+% Libraries and packages
+dyk('json_validate/3 checks JSON data against a schema'-object(json_validate/3)).
+dyk('SWI-Prolog speaks JSON-RPC, as client and server'-package(json)).
+dyk('sse_open/0 streams server-sent events'-object(sse_open/0)).
+dyk('library(graphviz) computes graph layouts'-package(graphviz)).
+dyk('SWI-Prolog supports post-quantum TLS key exchange'-object(ssl_context/3)).
+% Platforms and website
+dyk(['SWI-Tinker runs Prolog with a ', b(debugger), ' in your browser']-
+    'https://wasm.swi-prolog.org/wasm/tinker').
+dyk('JavaScript can run Prolog engines in your browser'-section('wasm-engines')).
+dyk('SWI-Prolog runs on Windows for ARM64'-'/download/stable').
+dyk('The MacOS version is a universal binary'-'/download/stable').
+dyk('Manual pages show verified examples'-'/examples/').
+dyk(['AI assistants can read these docs from ', b('llms.txt')]-'/llms.txt').
+dyk('An MCP server gives AI assistants the manual'-'/llms.txt').
+% Popular packs
+dyk('lsp_server brings Prolog to VS Code and other editors'-pack(lsp_server)).
+dyk('clpBNR solves constraints over the reals'-pack(clpBNR)).
+dyk('prosqlite connects Prolog to SQLite'-pack(prosqlite)).
+dyk('reif provides a pure if-then-else: if_/3'-pack(reif)).
+dyk(['Aleph does ', b('Inductive Logic Programming')]-pack(aleph)).
+dyk('func adds function application and composition'-pack(func)).
+dyk('tap runs tests using the Test Anything Protocol'-pack(tap)).
+dyk('quickcheck tests properties with random data'-pack(quickcheck)).
+dyk('edcg extends DCGs with multiple accumulators'-pack(edcg)).
+dyk('sldnfdraw draws SLDNF trees in LaTeX'-pack(sldnfdraw)).
+dyk('openapi turns a Swagger spec into a server or client'-pack(openapi)).
+dyk('ffi calls C functions without writing C'-pack(ffi)).
+dyk('wordnet gives access to the WordNet database'-pack(wordnet)).
+dyk(['TRILL does ', b('probabilistic'), ' description logic reasoning']-pack(trill)).
 
 %%	afdyk(Id, Saying) is nondet
 %
