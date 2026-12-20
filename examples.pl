@@ -56,6 +56,7 @@
 :- use_module(library(settings)).
 :- use_module(library(readutil)).
 :- use_module(library(uri)).
+:- use_module(library(yall)).
 
 :- use_module(wiki).
 :- use_module(messages).
@@ -73,6 +74,8 @@
 
 :- setting(github, atom, 'https://github.com/SWI-Prolog/plweb-examples',
            "GitHub repository of the examples").
+:- setting(max_used, nonneg, 5,
+           "Max examples that only use the predicate shown in full").
 :- setting(branch, atom, master,
            "Branch of the examples repository that the site uses").
 
@@ -119,11 +122,15 @@ examples(Objs, _Options) -->
       Grouped \== [],
       !
     },
+    { setting(max_used, Max),
+      split_examples(Grouped, Max, Shown, More)
+    },
     html_requires(pldoc_examples),
     html_requires(css('examples.css')),
     html(div(class('ex-list'),
-             [ h4('Examples')
-             | \ex_list(Grouped, Objs)
+             [ h4('Examples'),
+               \ex_list(Shown, Objs),
+               \ex_more(More, Objs)
              ])).
 examples(_,_) -->
     [].
@@ -131,16 +138,102 @@ examples(_,_) -->
 %!  example_files(+Objs, -Files) is det.
 %
 %   Files is a list File-How for the  examples that relate to one of
-%   Objs, best first.  How is a list of reference types (see rank/2).
+%   Objs, most relevant first.  How is  the   set  of  reference types
+%   (see rank/2).  Examples that are about one of Objs come first (see
+%   about/2), ordered by rank.  The others, which merely use one of Objs,
+%   follow, ordered by the density of the use: the number of calls and
+%   whether the text mentions the predicate, divided by the number of
+%   code lines.  Short examples that use the predicate a lot are easier
+%   to learn from than long programs that call it once.
 
 example_files(Objs, Grouped) :-
     index_examples,
+    self_pis(Objs, PIs),
     findall(Ex-How, (member(Obj,Objs),example(Obj, Ex, How)), Refs0),
     keysort(Refs0, Refs),
     group_pairs_by_key(Refs, Grouped0),
-    map_list_to_pairs(ex_score, Grouped0, Scored),
-    sort(1, >=, Scored, Sorted),
+    maplist(ex_relevance(PIs), Grouped0, Scored),
+    sort(1, @>=, Scored, Sorted),
     pairs_values(Sorted, Grouped).
+
+ex_relevance(PIs, File-How0, Key-(File-How)) :-
+    sort(How0, How1),
+    (   member(PI, PIs),
+        about(File, PI)
+    ->  ord_add_element(How1, about, How),
+        ex_score(File-How, Score),
+        Key = 1-Score
+    ;   How = How1,
+        ex_density(File, PIs, How, Density),
+        Key = 0-Density
+    ).
+
+%!  ex_density(+File, +PIs, +How, -Density) is det.
+%
+%   Density is the number of uses of PIs in File per line of code.  A
+%   use is a call or the text mentioning one of PIs.
+
+ex_density(File, PIs, How, Density) :-
+    (   ex_prop(File, code_lines, Lines0)
+    ->  true
+    ;   Lines0 = 0
+    ),
+    aggregate_all(sum(N),
+                  ( member(PI, PIs),
+                    ex_calls(File, PI, N)
+                  ), Calls),
+    (   memberchk(reference, How)
+    ->  Uses is Calls+1
+    ;   Uses = Calls
+    ),
+    Lines is max(Lines0, 5),
+    Density is Uses/Lines.
+
+code_lines(Code, Lines) :-
+    split_string(Code, "\n", "", Parts),
+    include([S]>>(S \== ""), Parts, NonEmpty),
+    length(NonEmpty, Lines).
+
+%!  split_examples(+Ranked, +Max, -Shown, -More) is det.
+%
+%   Shown are the examples about the predicate and the Max best of
+%   those that use it.  More are the remaining examples, listed by
+%   title only.  We only split off More if it holds more than two
+%   examples.
+
+split_examples(Ranked, Max, Shown, More) :-
+    partition([_-How]>>memberchk(about, How), Ranked, About, Used),
+    length(Used, Count),
+    (   Count > Max+2
+    ->  length(Best, Max),
+        append(Best, More, Used),
+        append(About, Best, Shown)
+    ;   Shown = Ranked,
+        More = []
+    ).
+
+%!  ex_more(+More, +Objs)//
+%
+%   List the examples that are not shown in full as links to their
+%   page, folded.
+
+ex_more([], _) -->
+    !.
+ex_more(More, _Objs) -->
+    { length(More, Count) },
+    html(details(class('ex-more'),
+                 [ summary(['~D more examples that use it'-[Count]]),
+                   ul(\sequence(ex_more_item, More))
+                 ])).
+
+ex_more_item(File-How) -->
+    { ex_href(File, HREF),
+      best_flag(How, Flag),
+      ex_prop(File, label, Label)
+    },
+    html(li([ \ex_flag(Flag),
+              a(href(HREF), Label)
+            ])).
 
 ex_list([One], Objs) -->
     { One = _File-How,
@@ -275,12 +368,14 @@ best_flag(Flags, Flag) :-
 
 rank(file,     1000).
 rank(titleref,  100).
+rank(about,      50).
 rank(query,      30).
 rank(called,     20).
 rank(reference,   5).
 
 label(file,      'Example file for predicate').
 label(titleref,  'Mentioned in the title').
+label(about,     'Example about the predicate').
 label(query,     'Used in a query').
 label(called,    'Called in example').
 label(reference, 'Mentioned in comment').
@@ -308,10 +403,16 @@ documented(PI) :-
 		 *              DB		*
 		 *******************************/
 
-%!  ex_code(File, N, Size, XRef)
+%!  ex_code(?File, ?N, ?Size, ?XRef) is nondet.
+%!  ex_calls(?File, ?PI, ?Count) is nondet.
+%
+%   ex_code/4 holds the cross-reference of the N-th code block of File.
+%   ex_calls/3: Count is the number of calls to PI in the code blocks
+%   of File.
 
 :- dynamic
     ex_code/4,
+    ex_calls/3,
     ex_prop/3,
     ex_done/1,
     ex_checked/1.
@@ -381,6 +482,7 @@ index_up_to_date(Backlog) :-
 clean_examples :-
     retractall(ex_done(_)),
     retractall(ex_code(_,_,_,_)),
+    retractall(ex_calls(_,_,_)),
     retractall(ex_prop(_,_,_)).
 
 index_example(File) :-
@@ -426,7 +528,27 @@ index_code(File, DOM) :-
         assertz(ex_code(File, N, Len, XRef)),
         fail
     ;   true
-    ).
+    ),
+    index_calls(File, DOM).
+
+%   index_calls(+File, +DOM)
+%
+%   Record the number of code lines and the number of calls to each
+%   predicate, used to rank the examples (see ex_density/4).
+
+index_calls(File, DOM) :-
+    findall(Code, (dom_code(DOM, Code0, _), text(Code0),
+                   text_to_string(Code0, Code)), Codes),
+    foldl([C,L0,L]>>(code_lines(C, N), L is L0+N), Codes, 0, Lines),
+    assertz(ex_prop(File, code_lines, Lines)),
+    findall(PI, ( member(Code, Codes),
+                  code_call(Code, [PI|_], _, _),
+                  ground(PI)            % not a yall lambda
+                ), PIs0),
+    msort(PIs0, PIs),
+    clumped(PIs, Counts),
+    forall(member(PI-Count, Counts),
+           assertz(ex_calls(File, PI, Count))).
 
 %!  ex_xref(?Id, -Code, -XRef) is nondet.
 

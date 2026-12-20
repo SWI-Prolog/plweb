@@ -350,13 +350,10 @@ spec_examples(Spec, Files) :-
     ).
 
 %   An example is about the object if it is named after it or the
-%   object appears in its title.
+%   object appears in its title (see about/2 in examples.pl).
 
 strong_example(_File-How) :-
-    (   memberchk(file, How)
-    ->  true
-    ;   memberchk(titleref, How)
-    ).
+    memberchk(about, How).
 
 examples_url(Request, Spec, URL) :-
     format(string(Obj), '~w', [Spec]),
