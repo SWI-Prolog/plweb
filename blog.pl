@@ -60,7 +60,7 @@
 			    ]),
 		   virtual(true)
 		 ]).
-:- html_resource(css('blog.css'), []).
+:- html_resource(css('blog.css'), [requires([theme])]).
 
 
 blog(Request) :-

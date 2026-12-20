@@ -86,7 +86,7 @@
 :- meta_predicate
 	find_posts(+,1,-).
 
-:- html_resource(css('post.css'), []).
+:- html_resource(css('post.css'), [requires([theme])]).
 :- html_resource(js('markitup/sets/pldoc/set.js'),
 		 [ requires([ js('markitup/jquery.markitup.js'),
 			      js('markitup/skins/markitup/style.css'),

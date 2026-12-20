@@ -107,13 +107,32 @@ user:url_path(sparql,	 'https://www.w3.org/TR/sparql11-query/').
 		 *	      RESOURCES		*
 		 *******************************/
 
+%	Light/dark colour theme.  All site stylesheets use the colour
+%	variables of theme.css, so they all require it.  theme.js must
+%	be in the <head> to apply the user's choice before rendering.
+
+:- html_resource(theme,
+		 [ virtual(true),
+		   requires([ css('theme.css'),
+			      js('theme.js')
+			    ])
+		 ]).
+:- html_resource(css('swipl.css'),    [requires([theme])]).
+:- html_resource(css('plweb.css'),    [requires([theme])]).
+:- html_resource(css('pack.css'),     [requires([theme])]).
+:- html_resource(css('stats.css'),    [requires([theme])]).
+:- html_resource(css('git.css'),      [requires([theme])]).
+:- html_resource(css('messages.css'), [requires([theme])]).
+:- html_resource(css('ul_tree.css'),  [requires([theme])]).
+
 :- html_resource(swipl_css,
 		 [ virtual(true),
 		   requires([ css('swipl.css') ])
 		 ]).
 :- html_resource(plweb,
 		 [ virtual(true),
-		   requires([ pldoc_css,
+		   requires([ theme,
+			      pldoc_css,
 			      css('plweb.css'),
 			      js('copy-code.js')
 			    ])

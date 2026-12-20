@@ -70,7 +70,7 @@
 			    ]),
 		   virtual(true)
 		 ]).
-:- html_resource(css('examples.css'), []).
+:- html_resource(css('examples.css'), [requires([theme])]).
 
 :- setting(github, atom, 'https://github.com/SWI-Prolog/plweb-examples',
            "GitHub repository of the examples").

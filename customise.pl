@@ -30,7 +30,24 @@
 :- module(plweb_customise,
 	  [
 	  ]).
+:- use_module(library(http/html_write)).
+:- use_module(library(http/http_path)).
 :- include(library(pldoc/hooks)).
 
 prolog:doc_places_menu(_) -->
 	[].
+
+%%	prolog:doc_source_head(+Options)//
+%
+%	Make the HTML rendering of Prolog  source (=|?show=src|=) follow
+%	the colour theme of the site.  This page is written by PlDoc
+%	without the site skin, so we add the theme stylesheet and script
+%	to its =head=.  See =|css/theme.css|= and =|js/theme.js|=.
+
+prolog:doc_source_head(_Options) -->
+	{ http_absolute_location(css('theme.css'), CSS, []),
+	  http_absolute_location(js('theme.js'), JS, [])
+	},
+	html([ link([rel(stylesheet), type('text/css'), href(CSS)]),
+	       script([type('text/javascript'), src(JS)], [])
+	     ]).

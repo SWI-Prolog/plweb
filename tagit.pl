@@ -65,7 +65,7 @@
 			    ]),
 		   virtual(true)
 		 ]).
-:- html_resource(css('tags.css'), []).
+:- html_resource(css('tags.css'), [requires([theme])]).
 
 
 		 /*******************************

@@ -21,7 +21,7 @@ Footer for SWI-Prolog Web pages.
 :- use_module(tagit).
 :- use_module(annotation).
 
-:- html_resource(css('footer.css'), []).
+:- html_resource(css('footer.css'), [requires([theme])]).
 
 
 'community-content'(Options) -->
