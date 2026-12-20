@@ -477,9 +477,11 @@ prolog:xref_source_identifier(Path, Path) :-
 
 %%	pack_file(+Path, -Pack, -Entry) is semidet.
 %
-%	True if Path originates from Entry in Pack.
+%	True if Path originates from Entry in Pack.  Fails if Path is not
+%	an atom, e.g., a source that is not a file.
 
 pack_file(Path, Pack, Entry) :-
+	atom(Path),
 	pack_prefix(Pack, Prefix),
 	atom_concat(Prefix, Entry, Path),
 	pack_members(Pack, Members),
