@@ -233,7 +233,7 @@ ex_flag(Flag) -->
 ex_content(File, Objs) -->
     { ex_file_dom(File, DOM0),
       self_pis(Objs, PIs),
-      colour_code_blocks(File, PIs, DOM0, DOM1),
+      colour_example(File, PIs, DOM0, DOM1),
       highlight_dom(PIs, DOM1, DOM)
     },
     html(DOM).
@@ -703,7 +703,7 @@ self_pis(Objs, PIs) :-
 %
 %   Highlight the references to the predicates PIs in the text of an
 %   example and their calls in code blocks that are not coloured by
-%   colour_code_blocks/4, wrapping both in a `span` of class
+%   colour_example/4, wrapping both in a `span` of class
 %   `ex-self`.
 
 highlight_dom(PIs, DOM0, DOM) :-
@@ -1335,7 +1335,7 @@ show_example(File) :-
     ex_prop(File, label, Label),
     ex_file_dom(File, DOM0),
     extract_title(DOM0, _, DOM1),
-    colour_code_blocks(File, [], DOM1, DOM),
+    colour_example(File, [], DOM1, DOM),
     (   ex_prop(File, title, Title)     % without links
     ->  true
     ;   Title = Label
