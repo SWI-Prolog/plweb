@@ -1164,12 +1164,35 @@ xref_body(Term, Ctx) --> { atom(Term) }, !, [Ctx-Term].
 xref_body(Term, Ctx) --> { compound(Term), !, most_general_goal(Term,Gen) }, [Ctx-Gen].
 xref_body(Term, _Ctx) --> [ error-type_error(callable, Term) ].
 
+%   meta_head(+Goal, -Meta) is semidet.
+%
+%   Meta is the meta_predicate declaration of the predicate Goal calls
+%   when it appears in an example, which runs in `user`.  We ask the
+%   module that defines the predicate.  This is the module `user`
+%   imports it from or, if it is not yet imported, the library that
+%   provides it through autoloading.  We load this library without
+%   importing from it, so we do not autoload into `user`.
+
 meta_head(Term, Meta) :-
-    predicate_property(user:Term, meta_predicate(Meta)).
-meta_head(Term, Meta) :-
-    predicate_property(M:Term, exported),
-    module_property(M, class(library)),
+    defining_module(Term, M),
     predicate_property(M:Term, meta_predicate(Meta)).
+
+defining_module(Term, M) :-
+    callable(Term),
+    functor(Term, Name, Arity),
+    (   current_predicate(user:Name/Arity)
+    ->  (   predicate_property(user:Term, imported_from(M0))
+        ->  M = M0
+        ;   M = user
+        )
+    ;   predicate_property(user:Term, autoload(File))
+    ->  use_module(File, []),
+        absolute_file_name(File, Path,
+                           [ file_type(prolog),
+                             access(read)
+                           ]),
+        source_file_property(Path, module(M))
+    ).
 
 xref_meta([], [], _) --> [].
 xref_meta([S|ST], [A|AT], Ctx) -->
