@@ -60,6 +60,7 @@
 :- use_module(wiki).
 :- use_module(messages).
 :- use_module(webhook).
+:- use_module(ex_colour).
 
 :- html_resource(pldoc_examples,
 		 [ ordered(true),
@@ -231,7 +232,9 @@ ex_flag(Flag) -->
 
 ex_content(File, Objs) -->
     { ex_file_dom(File, DOM0),
-      highlight_dom(Objs, DOM0, DOM)
+      self_pis(Objs, PIs),
+      colour_code_blocks(File, PIs, DOM0, DOM1),
+      highlight_dom(PIs, DOM1, DOM)
     },
     html(DOM).
 
@@ -688,15 +691,22 @@ read_terms(In, Terms) :-
 		 *         HIGHLIGHTING		*
 		 *******************************/
 
-%!  highlight_dom(+Objs, +DOM0, -DOM) is det.
+%!  self_pis(+Objs, -PIs) is det.
 %
-%   Highlight the references to the predicates of Objs in the text of
-%   an example and their calls in the code blocks, wrapping both in a
-%   `span` of class `ex-self`.
+%   PIs is the sorted list of Name/Arity for the predicates of Objs.
 
-highlight_dom(Objs, DOM0, DOM) :-
+self_pis(Objs, PIs) :-
     convlist(highlight_pi, Objs, PIs0),
-    sort(PIs0, PIs),
+    sort(PIs0, PIs).
+
+%!  highlight_dom(+PIs, +DOM0, -DOM) is det.
+%
+%   Highlight the references to the predicates PIs in the text of an
+%   example and their calls in code blocks that are not coloured by
+%   colour_code_blocks/4, wrapping both in a `span` of class
+%   `ex-self`.
+
+highlight_dom(PIs, DOM0, DOM) :-
     PIs \== [],
     !,
     highlight(PIs, DOM0, DOM).
@@ -723,7 +733,8 @@ highlight(PIs, \predref(PI), span(class('ex-self'), \predref(PI))) :-
     !.
 highlight(PIs, pre(Attrs, Code), pre(Attrs, Parts)) :-
     !,
-    (   code_highlights(Code, PIs, Parts)
+    (   text(Code),
+        code_highlights(Code, PIs, Parts)
     ->  true
     ;   Parts = Code
     ).
@@ -738,6 +749,12 @@ highlight(PIs, T0, T) :-
     maplist(highlight(PIs), Args0, Args),
     compound_name_arguments(T, Name, Args).
 highlight(_, T, T).
+
+text(Code) :-
+    (   atom(Code)
+    ;   string(Code)
+    ),
+    !.
 
 %!  code_highlights(+Code, +PIs, -Parts) is semidet.
 %
@@ -1317,7 +1334,8 @@ ex_href(File, HREF) :-
 show_example(File) :-
     ex_prop(File, label, Label),
     ex_file_dom(File, DOM0),
-    extract_title(DOM0, _, DOM),
+    extract_title(DOM0, _, DOM1),
+    colour_code_blocks(File, [], DOM1, DOM),
     (   ex_prop(File, title, Title)     % without links
     ->  true
     ;   Title = Label
