@@ -199,21 +199,35 @@ upper_header(Options) -->
 		       tr([ td(id('dyknow-container'),
 			       \did_you_know_script('dyknow-container')),
 			    td(id('search-container'),
-			       [ span(class(lbl), 'Search Documentation:'),
-				 form([action(Action),id('search-form')],
-				      [ input([ name(for),
-						id(for),
-						value(Search)
-					      ], []),
-					input([ id('submit-for'),
-						type(submit),
-						value('Search')
-					      ], []),
-					\searchbox_script(for)
-				      ])
-			       ]),
+			       form([action(Action),id('search-form')],
+				    [ input([ name(for),
+					      id(for),
+					      value(Search),
+					      placeholder('Search documentation'),
+					      'aria-label'('Search documentation')
+					    ], []),
+				      \search_button,
+				      \searchbox_script(for)
+				    ])),
 			    td(id('theme-container'), \theme_toggle)
 			  ])))).
+
+%%	search_button//
+%
+%	Emit the submit button of the search box as a magnifier icon.
+%	CSS places it inside the right end of the input field.
+
+search_button -->
+	html(button([ type(submit),
+		      class('search-button'),
+		      title('Search documentation'),
+		      'aria-label'('Search')
+		    ],
+		    \[ '<svg viewBox="0 0 24 24" aria-hidden="true">',
+		         '<circle cx="10.5" cy="10.5" r="6.5"/>',
+		         '<path d="M15.5 15.5L21 21"/>',
+		       '</svg>'
+		     ])).
 
 %%	theme_toggle//
 %
