@@ -48,6 +48,7 @@
 :- use_module(library(prolog_xref)).
 :- use_module(library(debug)).
 :- use_module(pack_analyzer).
+:- use_module(source_messages).
 :- use_module(pack_mirror).
 :- use_module(pack).
 :- use_module(wiki).
@@ -170,7 +171,7 @@ xref_packs :-
 ensure_xref_pack(Pack) :-
 	xreffed_pack(Pack, _), !.
 ensure_xref_pack(Pack) :-
-	xref_pack(Pack),
+	log_source_messages(xref_pack(Pack)),
 	get_time(Time),
 	asserta(xreffed_pack(Pack, Time)).
 
@@ -394,16 +395,18 @@ pack_file_details(Pack, File, Options) :-
 	(   Show == doc
 	->  !,
 	    format(atom(Title), 'Pack ~w -- ~w', [Pack, File]),
-	    doc_for_file(XrefID,
-			 [ title(Title),
-			   edit(false)
-			 ])
+	    log_source_messages(
+		doc_for_file(XrefID,
+			     [ title(Title),
+			       edit(false)
+			     ]))
 	;   Show == src
 	->  !,
 	    pack_archive(Pack, _Hash, Archive),
 	    directory_file_path(Archive, File, Path),
 	    format('Content-type: text/html~n~n'),
-	    source_to_html(Path, stream(current_output), [])
+	    log_source_messages(
+		source_to_html(Path, stream(current_output), []))
 	).
 pack_file_details(Pack, File, _Options) :-
 	pack_file(Pack, File, file(Size), -),

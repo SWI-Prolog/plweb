@@ -72,7 +72,7 @@ means mode 2775, group www-data.
 
 * log
 
-  Write httpd.log and pack-warnings.log
+  Write httpd.log, pack-warnings.log and source-warnings.log
 
 * pack
 

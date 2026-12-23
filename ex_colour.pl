@@ -34,6 +34,7 @@
 :- use_module(library(apply)).
 :- use_module(library(lists)).
 :- use_module(library(pldoc/doc_htmlsrc)).
+:- use_module(source_messages).
 
 /** <module> Colour the code of examples
 
@@ -49,19 +50,21 @@ or to the manual.
 %   Replace the Prolog code blocks in the  DOM of the example File by
 %   coloured  HTML.  Calls  to  the  predicates  in  PIs  (a  list  of
 %   Name/Arity) are wrapped in a `span` of class `ex-self`.  If
-%   colouring fails, DOM is DOM0.
+%   colouring fails, DOM is DOM0.  Messages are written to the log file
+%   for source code (see log_source_messages/1).
 
 colour_example(File, PIs, DOM0, DOM) :-
     findall(Code, prolog_block(DOM0, Code), Blocks),
     Blocks \== [],
     format(atom(Prefix), 'ex:~w:', [File]),
-    catch(colour_code_blocks(Blocks, Coloured,
-                             [ classify(false),
-                               highlight(PIs),
-                               highlight_class('ex-self'),
-                               id_prefix(Prefix)
-                             ]), E,
-          ( print_message(warning, E), fail )),
+    log_source_messages(
+        catch(colour_code_blocks(Blocks, Coloured,
+                                 [ classify(false),
+                                   highlight(PIs),
+                                   highlight_class('ex-self'),
+                                   id_prefix(Prefix)
+                                 ]), E,
+              ( print_message(warning, E), fail ))),
     !,
     replace_blocks(DOM0, DOM, Coloured, []).
 colour_example(_, _, DOM, DOM).

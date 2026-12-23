@@ -62,6 +62,7 @@
 :- use_module(messages).
 :- use_module(webhook).
 :- use_module(ex_colour).
+:- use_module(source_messages).
 
 :- html_resource(pldoc_examples,
 		 [ ordered(true),
@@ -452,8 +453,8 @@ reindex_examples :-
     do_index_examples.
 
 do_index_examples :-
-    forall(ex_file(File),
-           index_example(File)),
+    log_source_messages(forall(ex_file(File),
+                               index_example(File))),
     get_time(Now),
     assertz(ex_done(Now)),
     retractall(ex_checked(_)),
