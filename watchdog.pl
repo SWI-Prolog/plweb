@@ -34,26 +34,57 @@
 
 :- multifile http:map_exception_to_http_status_hook/4.
 
-http:map_exception_to_http_status_hook(error(resource_error(Which),_), _, _, _) :-
-    outof(Which),
+http:map_exception_to_http_status_hook(E, _, _, _) :-
+    E = error(resource_error(Which),_),
+    \+ request_resource(Which),
+    outof(Which, E),
     fail.
 
-:- dynamic
-    outof/2.
+%!  request_resource(+Resource) is semidet.
+%
+%   True when running out of Resource only affects the current request.
+%   A stack overflow is reported as a 503 reply and the memory is
+%   reclaimed.  The others are limits that are exceeded by the request
+%   itself.  There is no reason to restart the server and counting them
+%   allows a client to stop the server.
 
-outof(Which) :-
+request_resource(Which) :-
+    atom(Which),
+    request_resource_(Which).
+
+request_resource_(stack).
+request_resource_(max_request_size).
+request_resource_(max_line_length).
+request_resource_(max_header_size).
+
+:- dynamic
+    out_of/2.                           % Resource, Time
+
+%!  outof(+Resource, +Error) is det.
+%
+%   Register that we ran out of Resource.  Stops the server if this
+%   happens for the 5th time within an hour, printing the last Error.
+
+outof(Which, Error) :-
     get_time(Now),
     Del is Now - 3600,
-    forall(( outof(Which, Then),
+    forall(( out_of(Which, Then),
              Then < Del
            ),
-           retractall(outof(Which, Then))),
-    aggregate_all(count, outof(Which, _), Count),
+           retractall(out_of(Which, Then))),
+    aggregate_all(count, out_of(Which, _), Count),
     Count > 3,
     !,
+    print_message(error, Error),
+    print_message(error, http_watchdog(Which)),
     broadcast(http(watchdog(Which))),
     halt(1).
-outof(Which) :-
+outof(Which, _Error) :-
     get_time(Now),
-    asserta(outof(Which, Now)).
+    asserta(out_of(Which, Now)).
+
+:- multifile prolog:message//1.
+
+prolog:message(http_watchdog(Which)) -->
+    [ 'Watchdog: stopping the server: 5 times out of ~p within an hour'-[Which] ].
 
